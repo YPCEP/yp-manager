@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Alkatra:wght@400..700&family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=Lexend:wght@100..900&display=swap');
+
+    body {
+      font-family: 'Lexend', sans-serif;
+      margin: 0;
+    }
+
+    p {
+      margin: auto 0;
+      padding: 0;
+    }
+
+    a {
+      color: #0047BA;
+    }
+
+    .header {
+      width: 100%;
+      margin: 0 auto;
+      padding: 1px 0;
+
+      font-size: 12px;
+      text-align: center;
+
+      background-color: #002E5D;
+      color: white;
+    }
+
+    .paragraph {
+      line-height: 2;
+    }
+
+    .container {
+      height: 100%;
+    }
+
+    .content {
+      margin: 16px auto;
+      width: 80%;
+
+      flex-grow: 1;
+      padding: 16px;
+    }
+
+    .footer {
+      width: 100%;
+      height: fit-content;
+      padding: 16px 0;
+      background-color: #eff1f4;
+
+      text-align: center;
+      font-size: 10px;
+    }
+
+  </style>
+
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>{{ commenter_name }} left a comment about {{ registration_name }}</h1>
+  </div>
+  <div class="content">
+
+    <div class="paragraph">
+      <p>
+        <b>{{ commenter_name }}</b>
+      </p>
+      <p>{{ date }}</p>
+      <blockquote>
+        {{ content }}
+      </blockquote>
+      <p>
+        You can view all comments on the <a href="https://ypcep.org/manage/registrations/view/{{ registration_id }}">registration detail page</a>.
+      </p>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>This email was sent automatically from <a href="https://ypcep.org">YP Manager</a>. This address does not receive replies.</p>
+    <p>You can unsubscribe from comments on this registration <a href="https://ypcep.org/manage/registrations/view/{{ registration_id }}">here</a>.</p>
+  </div>
+</div>
+
+</body>
+</html>

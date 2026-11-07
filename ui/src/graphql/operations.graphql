@@ -1,0 +1,888 @@
+fragment RegistrationSummaryFields on RegistrationData {
+    id
+    status
+    data
+    date
+    groups {
+        name
+    }
+    role {
+        name
+    }
+    assignments {
+        id
+        type
+        parent {
+            id
+            data
+            role {
+                name
+            }
+        }
+        child {
+            id
+            data
+            role {
+                name
+            }
+        }
+    }
+}
+
+fragment RoleFields on RoleData {
+    id
+    name
+}
+
+fragment GroupFields on GroupData {
+    id
+    name
+}
+
+query SessionQuery {
+    isAuthed
+    person {
+        id
+        role {
+            id
+            name
+            canReadIds
+            canWriteIds
+            features
+            flags
+        }
+        trueRole {
+            id
+            name
+            canReadIds
+            canWriteIds
+            features
+            flags
+        }
+        email
+        firstName
+        lastName
+        registration {
+            id
+            status
+            date
+            data
+            role {
+                name
+                features
+            }
+            groups {
+                id
+                name
+            }
+        }
+    }
+}
+
+query RegistrationGlobalSearch($searchTerm: String!) {
+    registrations(searchTerm: $searchTerm) {
+        ...RegistrationSummaryFields
+    }
+}
+
+query RoleRegistrationsTable($roles: [String!], $onlyAssigned: Boolean) {
+    registrations(roles: $roles, onlyAssigned: $onlyAssigned) {
+        ...RegistrationSummaryFields
+    }
+}
+
+query RoleCountsQuery {
+    roles {
+        ...RoleFields
+        count
+    }
+}
+
+mutation DeleteActivityType($id: String!) {
+    activityType {
+        delete(activityType: { id: $id })
+    }
+}
+
+mutation WriteActivityType(
+    $id: String!
+    $name: String
+    $description: String
+    $category: String
+    $fields: JSON
+    $requiredRoleIds: [String!]
+) {
+    activityType {
+        write(
+            activityType: {
+                id: $id
+                name: $name
+                description: $description
+                category: $category
+                fields: $fields
+                requiredRoleIds: $requiredRoleIds
+            }
+        )
+    }
+}
+
+query ActivityTypesWithFieldsQuery {
+    activityTypes {
+        id
+        name
+        description
+        category
+        fields
+        requiredRoleIds
+    }
+}
+
+query RoleListQuery {
+    roles {
+        ...RoleFields
+    }
+}
+
+mutation UpdateActivityTypeOrder($ids: [String!]!) {
+    activityType {
+        updateOrder(ids: $ids)
+    }
+}
+
+mutation CreateActivityType($name: String!) {
+    activityType {
+        create(
+            activityType: {
+                name: $name
+                category: "Unpublished"
+                description: "# Edit me\\n## Markdown is supported.\\nExample text..."
+            }
+        )
+    }
+}
+
+query ActivityTypesListQuery {
+    activityTypes {
+        id
+        name
+        category
+        description
+        sortOrder
+        fields
+        requiredRoleIds
+    }
+}
+
+mutation SetGroupRegistrationsOpen($id: String!, $registrationsOpen: Boolean!) {
+    group {
+        write(group: { id: $id, registrationsOpen: $registrationsOpen })
+    }
+}
+
+mutation RemoveGroupLeader($id: String!, $leaders: [String!]) {
+    group {
+        write(group: { id: $id, leaders: $leaders })
+    }
+}
+
+mutation AddGroupLeader($id: String!, $leaders: [String!]) {
+    group {
+        write(group: { id: $id, leaders: $leaders })
+    }
+}
+
+mutation UpdateGroupName($id: String!, $name: String!) {
+    group {
+        write(group: { id: $id, name: $name })
+    }
+}
+
+query GroupDetailQuery($id: String!) {
+    group(id: $id) {
+        id
+        name
+        leaders {
+            id
+            data
+            role {
+                name
+            }
+        }
+        registrationsOpen
+    }
+}
+
+query GroupListQuery {
+    groups {
+        id
+        name
+        leaders {
+            id
+            data
+            role {
+                name
+            }
+        }
+    }
+}
+
+mutation CreateGroup($name: String!) {
+    group {
+        create(group: { name: $name })
+    }
+}
+
+query AssistantRegistrationQuery($matchRegId: String!) {
+    registration(id: $matchRegId) {
+        data
+    }
+}
+
+query MatchComparisonRegistrations($id: String!) {
+    registration(id: $id) {
+        id
+        data
+        role {
+            name
+        }
+        groups {
+            name
+        }
+    }
+}
+
+mutation ProxyAsRole($role: String!) {
+    person {
+        proxy(role: $role)
+    }
+}
+
+query NavRolesQuery {
+    roles {
+        id
+        name
+    }
+}
+
+query UniversalSearchRegistrations($searchTerm: String!) {
+    registrations(searchTerm: $searchTerm, limit: 10) {
+        ...RegistrationSummaryFields
+    }
+    comments(searchTerm: $searchTerm, limit: 10) {
+        id
+        registration {
+            id
+            data
+            role {
+                name
+            }
+        }
+        content
+        commenter {
+            firstName
+            lastName
+        }
+        date
+    }
+}
+
+query ActivityDetailQuery($id: String!) {
+    activity(id: $id) {
+        id
+        type {
+            id
+            name
+            description
+            fields
+        }
+        date
+        data
+        assignedTo {
+            id
+            data
+        }
+        assignedBy {
+            ... on RegistrationData {
+                id
+                data
+            }
+            ... on RegistrationName {
+                name
+            }
+        }
+    }
+}
+
+query ActivityListQuery {
+    activities {
+        id
+        type {
+            name
+        }
+        date
+        notes
+        assignedTo {
+            data
+        }
+        assignedBy {
+            ... on RegistrationData {
+                id
+                data
+            }
+            ... on RegistrationName {
+                name
+            }
+        }
+    }
+}
+
+mutation ActivityListDeleteActivity($id: String!) {
+    activity {
+        delete(id: $id)
+    }
+}
+
+query AssignmentsTableQuery {
+    groups {
+        id
+        name
+    }
+    assignments {
+        id
+        type
+        parent {
+            id
+            data
+            role {
+                name
+            }
+            groups {
+                id
+            }
+        }
+        child {
+            id
+            data
+            role {
+                name
+            }
+            groups {
+                id
+            }
+        }
+        assigner {
+            id
+            data
+            role {
+                name
+            }
+        }
+    }
+}
+
+mutation AssignmentListDeleteAssignment($id: String!) {
+    assignment {
+        delete(assignment: { id: $id })
+    }
+}
+
+mutation CreateAssignment($parentId: String!, $childId: String!) {
+    assignment {
+        create(assignment: { parentId: $parentId, childId: $childId })
+    }
+}
+
+query AssignableRolesQuery {
+    roles {
+        ...RoleFields
+        flags
+    }
+}
+
+mutation OnboardingWriteStageData($id: String!, $data: JSON!) {
+    registration {
+        write(registration: { id: $id, data: $data })
+    }
+}
+
+query OnboardingRegistrations($dataKey: String, $dataValues: [String!]) {
+    registrations(dataKey: $dataKey, dataValues: $dataValues) {
+        ...RegistrationSummaryFields
+        comments {
+            id
+        }
+    }
+}
+
+mutation DeleteRegistrationComment($id: String!) {
+    comment {
+        delete(comment: { id: $id })
+    }
+}
+
+mutation CreateRegistrationComment($content: String!, $registrationId: String!) {
+    comment {
+        create(comment: { content: $content, registrationId: $registrationId })
+    }
+}
+
+query CreatorWritableRolesQuery {
+    roles {
+        id
+        name
+    }
+}
+
+query ActivityCreatorRolesQuery {
+    roles {
+        ...RoleFields
+    }
+}
+
+mutation CreateActivityForRegistration(
+    $typeId: String!
+    $assignedToId: String
+    $assignedById: String
+    $date: DateTime!
+    $notes: String
+) {
+    activity {
+        create(
+            activity: {
+                typeId: $typeId
+                assignedToId: $assignedToId
+                assignedById: $assignedById
+                date: $date
+                notes: $notes
+            }
+        )
+    }
+}
+
+query ActivityCreatorSetupQuery {
+    activityTypes {
+        id
+        name
+        category
+    }
+    roles {
+        ...RoleFields
+        flags
+    }
+    registrations {
+        id
+        data
+        role {
+            name
+            flags
+        }
+    }
+}
+
+query RegistrationPickerRegistrations($roles: [String!]) {
+    registrations(roles: $roles) {
+        ...RegistrationSummaryFields
+    }
+}
+
+query PendingRegistrationsQuery {
+    registrations(status: "pending") {
+        ...RegistrationSummaryFields
+    }
+}
+
+mutation ReviewDetailReject($id: String!) {
+    registration {
+        write(registration: { id: $id, status: "rejected" })
+    }
+}
+
+mutation ReviewDetailApprove($id: String!) {
+    registration {
+        activate(registration: { id: $id })
+    }
+}
+
+mutation ReviewDetailWriteGroup($id: String!, $group: String!) {
+    registration {
+        write(registration: { id: $id, group: $group })
+    }
+}
+
+mutation ReviewDetailAddSupervisor($parentId: String!, $childId: String!) {
+    assignment {
+        create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+}
+
+mutation ReviewDetailDeleteAssignment($id: String!) {
+    assignment {
+        delete(assignment: { id: $id })
+    }
+}
+
+query ReviewGroupsQuery {
+    groups {
+        id
+        name
+    }
+}
+
+mutation ReviewDetailWriteData($id: String!, $data: JSON!) {
+    registration {
+        write(registration: { id: $id, data: $data })
+    }
+}
+
+query RegistrationReviewDetailQuery($id: String!) {
+    registration(id: $id) {
+        id
+        data
+        isCommentSubscribed
+        assignments {
+            id
+            type
+            parent {
+                id
+            }
+        }
+        groups {
+            id
+            name
+        }
+        comments {
+            id
+            content
+            date
+            commenter {
+                id
+                firstName
+                lastName
+            }
+        }
+    }
+}
+
+mutation SubscribeRegistrationComment($id: String!) {
+    comment {
+        subscribe(registrationId: $id)
+    }
+}
+
+mutation UnsubscribeRegistrationComment($id: String!) {
+    comment {
+        unsubscribe(registrationId: $id)
+    }
+}
+
+fragment RegistrationDetailFields on RegistrationData {
+    id
+    status
+    data
+    isCommentSubscribed
+    comments {
+        id
+        date
+        content
+        commenter {
+            id
+            firstName
+            lastName
+        }
+    }
+    role {
+        ...RoleFields
+        flags
+    }
+    groups {
+        ...GroupFields
+    }
+    invitations {
+        id
+        email
+        firstName
+        lastName
+        role
+        expiration
+        token
+    }
+    assignments {
+        id
+        type
+        parent {
+            id
+            data
+            role {
+                name
+            }
+        }
+        child {
+            id
+            data
+            role {
+                name
+            }
+        }
+    }
+    activities {
+        id
+        type {
+            id
+            name
+        }
+        date
+        notes
+        assignedTo {
+            id
+            data
+        }
+        assignedBy {
+            ... on RegistrationData {
+                id
+                data
+            }
+            ... on RegistrationName {
+                name
+            }
+        }
+    }
+}
+
+query RegistrationDetail($id: String!) {
+    registration(id: $id) {
+        ...RegistrationDetailFields
+    }
+}
+
+mutation DeleteInvitation($id: String!) {
+    invitation {
+        delete(id: $id)
+    }
+}
+
+mutation AddSupervisorAssignment($parentId: String!, $childId: String!) {
+    assignment {
+        create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+}
+
+mutation RegistrationDetailRemoveSupervisor($id: String!) {
+    assignment {
+        delete(assignment: { id: $id })
+    }
+}
+
+mutation RegistrationDetailWriteRole($id: String!, $role: String!) {
+    registration {
+        write(registration: { id: $id, role: $role })
+    }
+}
+
+mutation RegistrationDetailWriteStatus($id: String!, $status: String!) {
+    registration {
+        write(registration: { id: $id, status: $status })
+    }
+}
+
+mutation RegistrationDetailWriteData($id: String!, $data: JSON!) {
+    registration {
+        write(registration: { id: $id, data: $data })
+    }
+}
+
+query GetRegistrationActivities($id: String!) {
+    registration(id: $id) {
+        id
+        data
+        tasks {
+            id
+            name
+            description
+            category
+            fields
+        }
+        activities {
+            id
+            type {
+                id
+                name
+                category
+                description
+                fields
+            }
+            data
+            date
+            notes
+            assignedBy {
+                ... on RegistrationData {
+                    id
+                    data
+                }
+                ... on RegistrationName {
+                    name
+                }
+            }
+        }
+    }
+}
+
+mutation WriteActivityData($activityId: String!, $data: JSON) {
+    activity {
+        write(activity: { id: $activityId, data: $data })
+    }
+}
+
+mutation DeleteProgressComment($id: String!) {
+    comment {
+        delete(comment: { id: $id })
+    }
+}
+
+mutation CreateProgressComment($content: String!, $registrationId: String!) {
+    comment {
+        create(comment: { content: $content, registrationId: $registrationId })
+    }
+}
+
+query ProgressRegistrations {
+    registrations(onlyAssigned: true) {
+        id
+        status
+        data
+        role {
+            id
+            name
+        }
+        groups {
+            id
+            name
+        }
+        tasks {
+            id
+        }
+        activities {
+            id
+            type {
+                id
+            }
+        }
+    }
+}
+
+query RegistrationProgressDetailQuery($id: String!) {
+    registration(id: $id) {
+        id
+        status
+        data
+        date
+        role {
+            id
+            name
+        }
+        groups {
+            id
+            name
+        }
+        isCommentSubscribed
+        comments {
+            id
+            commenter {
+                id
+                firstName
+                lastName
+            }
+            date
+            content
+        }
+        assignments {
+            id
+            parent {
+                id
+                data
+                role {
+                    name
+                }
+            }
+            child {
+                id
+                data
+                role {
+                    name
+                }
+            }
+        }
+        tasks {
+            id
+            name
+            description
+            category
+            fields
+        }
+        activities {
+            id
+            type {
+                id
+                name
+                category
+                description
+                fields
+            }
+            date
+            notes
+            data
+        }
+    }
+}
+
+mutation WriteActivityWithDetails($activityId: String!, $data: JSON, $notes: String, $date: DateTime!) {
+    activity {
+        write(activity: { id: $activityId, data: $data, notes: $notes, date: $date })
+    }
+}
+
+mutation UnsubscribeProgressComment($id: String!) {
+    comment {
+        unsubscribe(registrationId: $id)
+    }
+}
+
+mutation SubscribeProgressComment($id: String!) {
+    comment {
+        subscribe(registrationId: $id)
+    }
+}
+
+mutation MeWriteRegistrationData($id: String!, $data: JSON!) {
+    registration {
+        write(registration: { id: $id, data: $data })
+    }
+}
+
+query ReportsRegistrationsQuery {
+    registrations {
+        id
+        groups {
+            name
+        }
+        tasks {
+            id
+            name
+            category
+        }
+        activities {
+            id
+            type {
+                id
+                name
+                category
+            }
+        }
+        assignments {
+            id
+        }
+        role {
+            id
+            flags
+        }
+    }
+}

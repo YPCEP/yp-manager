@@ -1,0 +1,22 @@
+# Root dockerignore for deployments that require multiple services (usually tests).
+
+.*
+**/.*
+**/node_modules
+**/.venv
+
+# API.
+
+api/scripts/data
+api/scripts/transform
+api/pyinstrument.html
+
+# Docs.
+
+docs/build
+
+# Tests.
+
+tests/e2e/playwright
+tests/e2e/playwright-report
+tests/e2e/test-results

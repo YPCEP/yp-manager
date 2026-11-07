@@ -1,0 +1,117 @@
+services:
+  nginx:
+    build:
+      context: nginx
+    container_name: ypcep-nginx
+    restart: unless-stopped
+    environment:
+      HOST: ypcep-nginx
+      RESOLVER_HOST: 127.0.0.11
+      RESOLVER_IPV6: ${RESOLVER_IPV6-off}
+      UI_URL: http://ypcep-ui:3000
+      API_URL: http://ypcep-api
+    ports:
+      - "80:80"
+    depends_on:
+      ui:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    profiles: ["e2e-test"]
+
+  api-test:
+    build:
+      context: .  # API test dockerfile workdir must be repo root
+      dockerfile: tests/api/Dockerfile
+    container_name: ypcep-api-test
+    restart: no
+    environment:
+      ENVIRONMENT: "dev"
+      IS_TESTING: true
+
+      DB_HOST: "postgres"
+      DB_PASSWORD: ${DB_PASSWORD-devdbpassword}
+      DEV_DB: "true"
+
+      URL_ROOT: "http://ypcep-nginx"
+      SESSION_KEY: ${SESSION_KEY-devsessionkey}
+
+      DEV_AUTH_TOKEN: ${DEV_AUTH_TOKEN-devauthtoken}
+      DEV_UID: "tester"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["api-test"]
+
+  e2e:
+    build:
+      context: tests/e2e
+    container_name: ypcep-e2e
+    restart: no
+    environment:
+      URL_ROOT: "http://ypcep-nginx"
+      DEV_AUTH_TOKEN: ${DEV_AUTH_TOKEN-devauthtoken}
+    depends_on:
+      - nginx
+    profiles: ["e2e-test"]
+
+  ui:
+    build:
+      context: ui
+    container_name: ypcep-ui
+    restart: no
+    healthcheck:
+      test: "wget -q -O - http://ypcep-ui:3000/health"
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      api:
+        condition: service_healthy
+    profiles: ["e2e-test"]
+
+  api:
+    build:
+      context: api
+    container_name: ypcep-api
+    restart: no
+    environment:
+      ENVIRONMENT: "dev"
+      IS_TESTING: true
+
+      DB_HOST: "postgres"
+      DB_PASSWORD: ${DB_PASSWORD-devdbpassword}
+      SEED_DB: "true"
+      SEED_DB_TEST: "true"
+
+      URL_ROOT: "http://ypcep-nginx"
+      SESSION_KEY: ${SESSION_KEY-devsessionkey}
+
+      DEV_AUTH_TOKEN: ${DEV_AUTH_TOKEN-devauthtoken}
+      DEV_UID: "tester"
+
+    healthcheck:
+      test: python -c "import urllib.request; urllib.request.urlopen('http://localhost/health')"
+      interval: 3s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["e2e-test"]
+
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: postgres
+    restart: no
+    shm_size: 128mb
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD-devdbpassword}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    profiles: ["e2e-test", "api-test"]

@@ -1,0 +1,118 @@
+name: E2E tests
+
+on:
+  pull_request:
+    branches: [ "main", "staging" ]
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start services and run tests
+        run: |
+          COMPOSE_PROFILES=e2e-test docker compose -f docker-compose.tests.yaml up --abort-on-container-exit --exit-code-from e2e --build
+
+      - name: Clean up Docker Compose services
+        if: always()
+        run: |
+          docker compose -f docker-compose.tests.yaml down -v --remove-orphans
+
+  api:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start services and run tests
+        run: |
+          COMPOSE_PROFILES=api-test docker compose -f docker-compose.tests.yaml up --abort-on-container-exit --exit-code-from api-test --build
+
+      - name: Clean up Docker Compose services
+        if: always()
+        run: |
+          docker compose -f docker-compose.tests.yaml down -v --remove-orphans
+
+  codegen_check:
+    runs-on: ubuntu-latest
+    name: Codegen test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r api/requirements.txt -r api/requirements.dev.txt
+
+      - name: Check codegen
+        run: |
+          # These aren't used, but need to exist.
+          export DB_PASSWORD=devdbpassword
+          export SESSION_KEY=devsessionkey
+          export URL_ROOT=http://localhost:3000
+          
+          python api/codegen.py
+          git diff --exit-code --ignore-cr-at-eol
+
+  db_schema_check:
+    runs-on: ubuntu-latest
+    name: Alembic migration test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+
+      - name: Start DB
+        run: |
+          export DB_PORT=5432
+          export DB_PASSWORD=devdbpassword
+          docker compose -f docker-compose.tests.yaml up -d --renew-anon-volumes postgres
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r api/requirements.txt -r api/requirements.dev.txt
+
+      - name: Check migrations
+        run: |
+          export PYTHONPATH=$PWD/api
+          export DB_PORT=5432
+          export DB_PASSWORD=devdbpassword
+          export SESSION_KEY=devsessionkey
+          export URL_ROOT=http://localhost:3000
+          
+          CURRENT_COMMIT=$(git rev-parse HEAD)
+          
+          echo "Applying database schema from base branch"
+          git checkout ${{ github.event.pull_request.base.ref || github.base_ref || 'main' }}
+          cd api
+          python scripts/seed.py
+          alembic -c alembic/alembic.ini stamp head
+          cd ..
+          
+          echo "Testing database migrations on current branch"
+          git checkout $CURRENT_COMMIT
+          cd api
+          alembic -c alembic/alembic.ini upgrade head
+          alembic -c alembic/alembic.ini check

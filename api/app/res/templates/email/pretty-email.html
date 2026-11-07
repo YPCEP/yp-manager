@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Alkatra:wght@400..700&family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=Lexend:wght@100..900&display=swap');
+
+    body {
+      font-family: 'Lexend', sans-serif;
+      margin: 0;
+    }
+
+    p {
+      margin: auto 0;
+      padding: 0;
+    }
+
+    a {
+      color: #0047BA;
+    }
+
+    .header {
+      width: 100%;
+      margin: 0 auto;
+      padding: 1px 0;
+
+      font-size: 12px;
+      text-align: center;
+
+      background-color: #002E5D;
+      color: white;
+    }
+
+    .paragraph {
+      line-height: 2;
+    }
+
+    .container {
+      height: 100%;
+    }
+
+    .content {
+      margin: 16px auto;
+      width: 80%;
+
+      flex-grow: 1;
+      padding: 16px;
+    }
+
+    .footer {
+      width: 100%;
+      height: fit-content;
+      padding: 16px 0;
+      background-color: #eff1f4;
+
+      text-align: center;
+      font-size: 10px;
+    }
+
+  </style>
+
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>{{ subject }}</h1>
+  </div>
+  <div class="content">
+
+    <div class="paragraph">
+      <p>{{ message }}
+    </div>
+  </div>
+
+  <div class="footer">
+    {{ footer }}
+  </div>
+</div>
+
+</body>
+</html>

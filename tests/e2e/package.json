@@ -1,0 +1,20 @@
+{
+    "name": "ypcep-ui-tests",
+    "version": "2.1.0",
+    "private": true,
+    "scripts": {
+        "test": "npx playwright test",
+        "format": "prettier --write . --list-different"
+    },
+    "dependencies": {
+        "@playwright/test": "^1.61.0",
+        "@types/node": "^25",
+        "dotenv": "^17.4.2",
+        "typescript": "^6"
+    },
+    "devDependencies": {
+        "eslint": "^10",
+        "prettier": "^3.8.4",
+        "prettier-plugin-organize-imports": "^4.3.0"
+    }
+}

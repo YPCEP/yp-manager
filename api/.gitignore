@@ -1,0 +1,7 @@
+.venv
+
+scripts/data/*
+
+pyinstrument.html
+
+*.log

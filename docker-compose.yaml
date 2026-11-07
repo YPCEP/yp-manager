@@ -1,0 +1,85 @@
+services:
+  nginx:
+    build:
+      context: nginx
+    container_name: ypcep-nginx
+    restart: unless-stopped
+    environment:
+      HOST: ${HOST-localhost}
+      RESOLVER_HOST: 127.0.0.11
+      RESOLVER_IPV6: ${RESOLVER_IPV6-off}
+      UI_URL: http://ypcep-ui:3000
+      API_URL: http://ypcep-api
+    ports:
+      - "80:80"
+    depends_on:
+      ui:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  ui:
+    build:
+      context: ui
+      args:
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY}
+        NEXT_PUBLIC_CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY}
+        NEXT_PUBLIC_EMAIL_DOMAIN: ${NEXT_PUBLIC_EMAIL_DOMAIN}
+    container_name: ypcep-ui
+    restart: unless-stopped
+    healthcheck:
+      test: "wget -q -O - http://ypcep-ui:3000/health"
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: api
+    container_name: ypcep-api
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: "prod"
+
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DEV_DB: "false"
+
+      URL_ROOT: ${URL_ROOT}
+      SESSION_KEY: ${SESSION_KEY}
+
+      EMAIL_DOMAIN: ${EMAIL_DOMAIN}
+      EMAIL_HOST: ${EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT}
+      EMAIL_USER: ${EMAIL_USER}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+
+      # If specified, will use OpenAI
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_ENDPOINT: ${OPENAI_ENDPOINT}
+
+      # If specified, will use Gemini (overrides OpenAI)
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET}
+
+      CAPTCHA_API_KEY: ${CAPTCHA_API_KEY}
+
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY}
+
+      ALLOW_REGISTRATIONS: ${ALLOW_REGISTRATIONS}
+    healthcheck:
+      test: python -c "import urllib.request; urllib.request.urlopen('http://localhost/health')"
+      interval: 5s
+      timeout: 10s
+      retries: 5

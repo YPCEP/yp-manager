@@ -1,0 +1,7 @@
+.venv
+
+scripts/data/*
+scripts/transform/*
+
+pyinstrument.html
+requirements.dev.txt

@@ -1,0 +1,76 @@
+.panel {
+    padding: 12px 24px;
+    margin: 24px;
+
+    height: fit-content;
+
+    border: 1px solid var(--border);
+
+    background-color: var(--background-solid);
+
+    border-radius: var(--radius);
+}
+
+@media screen and (max-width: 840px) {
+    .panel {
+        padding: 10px;
+        margin: 5px;
+        max-width: 100%;
+    }
+}
+
+.panel-fill {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.side-panel {
+    height: calc(100% - 64px);
+
+    position: fixed;
+    top: 64px;
+    z-index: 1;
+
+    padding: 0;
+    margin: 0;
+
+    border: none;
+    border-radius: 0;
+    border-left: 1px solid var(--border);
+
+    background-color: var(--background);
+
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.side-panel-resizer {
+    height: 100%;
+    position: sticky;
+    top: 0;
+    min-width: 5px;
+    background-color: var(--border);
+    cursor: ew-resize;
+}
+
+.panel-popup {
+    min-width: 300px;
+    max-height: 50vh;
+    position: fixed;
+}
+
+.panel-grid {
+    display: flex;
+    gap: 32px;
+    flex-grow: 1;
+    flex-wrap: wrap;
+}
+
+@media screen and (max-width: 720px) {
+    .panel-grid {
+        flex-direction: column;
+        justify-content: center;
+        margin: 0 auto;
+    }
+}

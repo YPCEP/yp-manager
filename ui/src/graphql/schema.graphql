@@ -1,0 +1,233 @@
+type ActivityData {
+  id: String!
+  date: DateTime!
+  notes: String
+  data: JSON!
+  assignedToId: String!
+  assignedById: String
+  assignedByName: String
+  assignedTo: RegistrationData!
+  assignedBy: RegistrationOrName!
+  type: ActivityTypeData!
+}
+
+input ActivityInput {
+  id: String = null
+  date: DateTime = null
+  assignedToId: String = null
+  assignedById: String = null
+  assignedByName: String = null
+  typeId: String = null
+  notes: String = null
+  data: JSON = null
+}
+
+type ActivityMutation {
+  create(activity: ActivityInput!): String
+  write(activity: ActivityInput!): Boolean!
+  delete(id: String!): Boolean!
+}
+
+type ActivityTypeData {
+  id: String!
+  name: String!
+  category: String
+  description: String!
+  fields: JSON!
+  requiredRoleIds: [String!]!
+  sortOrder: Int!
+}
+
+input ActivityTypeInput {
+  id: String = null
+  name: String = null
+  description: String = null
+  category: String = null
+  fields: JSON = null
+  requiredRoleIds: [String!] = null
+  sortOrder: Int = null
+}
+
+type ActivityTypeMutation {
+  create(activityType: ActivityTypeInput!): String!
+  write(activityType: ActivityTypeInput!): Boolean!
+  updateOrder(ids: [String!]!): Boolean!
+  delete(activityType: ActivityTypeInput!): Boolean!
+}
+
+type AssignmentData {
+  id: String!
+  parent: RegistrationData!
+  child: RegistrationData!
+  assigner: RegistrationData!
+  type: String!
+}
+
+input AssignmentInput {
+  id: String = null
+  parentId: String = null
+  childId: String = null
+  type: String = null
+}
+
+type AssignmentMutation {
+  create(assignment: AssignmentInput!): String
+  delete(assignment: AssignmentInput!): Boolean!
+}
+
+type CommentData {
+  id: String!
+  commenterId: String
+  registrationId: String!
+  content: String!
+  date: DateTime!
+  commenter: PersonData
+  registration: RegistrationData!
+}
+
+input CommentInput {
+  id: String = null
+  content: String = null
+  commentDate: DateTime = null
+  registrationId: String = null
+}
+
+type CommentMutation {
+  create(comment: CommentInput!): String
+  subscribe(registrationId: String!): Boolean!
+  unsubscribe(registrationId: String!): Boolean!
+  delete(comment: CommentInput!): Boolean!
+}
+
+"""Date with time (isoformat)"""
+scalar DateTime
+
+type GroupData {
+  id: String!
+  name: String!
+  registrationsOpen: Boolean!
+  leaders: [RegistrationData!]!
+  members: [RegistrationData!]!
+}
+
+input GroupInput {
+  id: String = null
+  name: String = null
+  leaders: [String!] = null
+  registrationsOpen: Boolean = null
+}
+
+type GroupMutation {
+  create(group: GroupInput!): String!
+  write(group: GroupInput!): Boolean!
+  delete(group: GroupInput!): Boolean!
+}
+
+type InvitationMutation {
+  delete(id: String!): Boolean!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+
+type Mutation {
+  person: PersonMutation!
+  registration: RegistrationMutation!
+  group: GroupMutation!
+  comment: CommentMutation!
+  assignment: AssignmentMutation!
+  activity: ActivityMutation!
+  activityType: ActivityTypeMutation!
+  invitation: InvitationMutation!
+}
+
+type PendingInvitationData {
+  id: String!
+  email: String!
+  firstName: String!
+  lastName: String!
+  role: String!
+  expiration: DateTime!
+  token: String!
+}
+
+type PersonData {
+  id: String!
+  firstName: String!
+  lastName: String!
+  email: String
+  registrationId: String!
+  registration: RegistrationData
+  role: RoleData
+  trueRole: RoleData
+}
+
+type PersonMutation {
+  proxy(role: String!): Boolean!
+}
+
+type Query {
+  person(id: String = null): PersonData
+  registration(id: String!): RegistrationData
+  assignment(id: String!): AssignmentData
+  activity(id: String!): ActivityData
+  group(id: String!): GroupData
+  roles: [RoleData!]!
+  registrations(roles: [String!] = null, status: String = null, group: String = null, searchTerm: String = null, onlyAssigned: Boolean! = false, unassigned: Boolean! = false, onlyWithFiles: Boolean! = false, allowsAi: Boolean! = false, dataKey: String = null, dataValues: [String!] = null, limit: Int! = 0, start: Int! = 0): [RegistrationData!]!
+  assignments(id: String = null): [AssignmentData!]!
+  activities(id: String = null): [ActivityData!]!
+  activityTypes: [ActivityTypeData!]!
+  groups: [GroupData!]!
+  comments(registrationId: String = null, searchTerm: String = null, limit: Int! = 0, start: Int! = 0): [CommentData!]!
+  isAuthed: Boolean!
+}
+
+type RegistrationData {
+  id: String!
+  status: String!
+  data: JSON!
+  createdDate: DateTime!
+  modifiedDate: DateTime!
+  date: DateTime!
+  invitations: [PendingInvitationData!]!
+  assignments: [AssignmentData!]!
+  activities: [ActivityData!]!
+  groups: [GroupData!]!
+  role: RoleData
+  person: PersonData
+  comments: [CommentData!]!
+  isCommentSubscribed: Boolean!
+  tasks: [ActivityTypeData!]!
+}
+
+input RegistrationInput {
+  id: String = null
+  status: String = null
+  data: JSON = null
+  group: String = null
+  role: String = null
+}
+
+type RegistrationMutation {
+  write(registration: RegistrationInput!): Boolean!
+  activate(registration: RegistrationInput!): Boolean!
+}
+
+type RegistrationName {
+  name: String!
+}
+
+union RegistrationOrName = RegistrationData | RegistrationName
+
+type RoleData {
+  id: String!
+  name: String!
+  flags: [String!]!
+  canReadIds: [String!]!
+  canWriteIds: [String!]!
+  features: [String!]!
+  matchRoles: [String!]!
+  count: Int!
+}

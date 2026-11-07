@@ -1,0 +1,6 @@
+black==26.1.0
+isort==8.0.1
+pre-commit==4.5.1
+pyinstrument==5.1.2
+alembic==1.19.1
+ruff==0.14.6

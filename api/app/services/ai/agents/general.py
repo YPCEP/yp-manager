@@ -1,0 +1,50 @@
+from app.services.ai.agents.matcher import (
+    display_matches,
+    file_search,
+    industry_search,
+    keyword_search,
+)
+from app.services.ai.prompts import get_prompt
+from app.services.ai.tools import (
+    get_registration,
+    get_task,
+    get_user_data,
+    list_groups,
+    list_registrations,
+    list_tasks,
+    search_files,
+    search_user_guide,
+)
+from app.shared.ai import get_ai_core
+from pydantic_ai import Agent
+
+
+async def general_agent() -> Agent:
+    agent = Agent(
+        model=get_ai_core().model,
+        system_prompt=await get_prompt(
+            [
+                "program-description",
+                "ai-main",
+                "knowledge",
+                "matcher-main",
+                "task-main",
+            ]
+        ),
+    )
+
+    agent.tool(keyword_search)
+    agent.tool(industry_search)
+    agent.tool(file_search)
+    agent.tool_plain(display_matches)
+
+    agent.tool(list_groups)
+    agent.tool(list_registrations)
+    agent.tool(get_registration)
+    agent.tool(search_files)
+    agent.tool(get_user_data)
+    agent.tool_plain(search_user_guide)
+    agent.tool(list_tasks)
+    agent.tool(get_task)
+
+    return agent

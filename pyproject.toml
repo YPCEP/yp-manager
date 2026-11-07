@@ -1,0 +1,32 @@
+[tool.black]
+extend-exclude = "alembic"
+
+[tool.isort]
+profile = "black"
+extend_skip = ["alembic"]
+include_trailing_comma = true
+use_parentheses = true
+
+[tool.ruff]
+extend-exclude = ["alembic"]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E4",   # Import errors (F401 unused, F811 redefinition, ...)
+    "E7",   # Statement errors (F841 unused variable, ...)
+    "E9",   # Runtime errors
+    "F",    # Pyflakes
+]
+
+[tool.ruff.lint.per-file-ignores]
+# SQLAlchemy models use string forward references between tables on
+# purpose; they are resolved by the ORM at runtime.
+"api/app/db/models/*" = ["F821"]
+# __init__.py files re-export their package's public names.
+"**/__init__.py" = ["F401"]
+# Entry points manipulate sys.path before importing the app.
+"api/app/cron_worker.py" = ["E402"]
+"api/tests/**" = ["E402"]
+# Dataclass forward references.
+"api/app/services/ai/agents/base.py" = ["F821"]

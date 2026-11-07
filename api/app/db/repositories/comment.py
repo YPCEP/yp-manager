@@ -1,0 +1,163 @@
+from datetime import datetime
+
+from app.db.models import Comment, CommentHistory, CommentSubscription, Registration
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+)
+from app.exceptions import NotFoundError
+from app.hooks.comment_created import CommentCreatedHook
+from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
+from sqlalchemy import or_, select
+from sqlalchemy.orm import selectinload
+
+
+class CommentModel(DataModel):
+    registration_id: str
+    # Anonymized (deleted) commenters have no ID.
+    commenter_id: str | None
+    content: str
+    date: datetime
+
+
+class CommentQueryModel(QueryModel):
+    registration_id: str | None = None
+    registration_ids: list[str] | None = None
+    search_term: str | None = None
+
+
+class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comment]):
+    async def list(self, query: CommentQueryModel) -> list[CommentModel]:
+        stmt = (
+            select(Comment)
+            .where(Comment.registration_id.in_(await self.utils.readable_registrations))
+            .offset(query.start)
+            .order_by(Comment.date.desc())
+        )
+        if query.registration_id:
+            stmt = stmt.where(Comment.registration_id == query.registration_id)
+        if query.registration_ids:
+            stmt = stmt.where(Comment.registration_id.in_(query.registration_ids))
+        if query.search_term:
+            stmt = stmt.where(Comment.content.ilike(f"%{query.search_term}%"))
+        if query.limit > 0:
+            stmt = stmt.limit(query.limit)
+
+        async with self.session() as session:
+            results = await session.scalars(stmt)
+            return [CommentModel.model_validate(r) for r in results]
+
+    async def create(self, content: str, registration_id: str) -> str | None:
+        writable_registrations = await self.utils.writable_registrations
+
+        stmt = (
+            select(Registration.id)
+            .where(Registration.id == registration_id)
+            .where(Registration.id.in_(writable_registrations))
+        )
+
+        async with self.session() as session:
+            valid_reg_id = await session.scalar(stmt)
+            if not valid_reg_id:
+                return None
+
+            commenter_id = await self.utils.subject_id
+
+            db_comment = Comment(
+                content=content,
+                commenter_id=commenter_id,
+                registration_id=valid_reg_id,
+            )
+
+            session.add(db_comment)
+            await session.commit()
+            await session.refresh(db_comment)
+
+            await CommentCreatedHook().evaluate(db_comment.id)
+            await InvalidateSummaryHook().evaluate(db_comment.registration_id)
+
+            return db_comment.id
+
+    async def subscribe(self, registration_id: str) -> bool:
+        own_id = await self.utils.subject_id
+        if not own_id:
+            return False
+
+        async with self.session() as session:
+            stmt = select(CommentSubscription).where(
+                CommentSubscription.registration_id == registration_id,
+                CommentSubscription.subscriber_id == own_id,
+            )
+            existing = await session.scalar(stmt)
+            if not existing:
+                sub = CommentSubscription(
+                    registration_id=registration_id, subscriber_id=own_id
+                )
+                session.add(sub)
+                await session.commit()
+        return True
+
+    async def unsubscribe(self, registration_id: str) -> bool:
+        own_id = await self.utils.subject_id
+        if not own_id:
+            return False
+
+        async with self.session() as session:
+            stmt = select(CommentSubscription).where(
+                CommentSubscription.registration_id == registration_id,
+                CommentSubscription.subscriber_id == own_id,
+            )
+            existing = await session.scalar(stmt)
+            if existing:
+                await session.delete(existing)
+                await session.commit()
+        return True
+
+    async def delete(self, id: str) -> bool:
+        subject_id = await self.utils.subject_id
+
+        stmt = (
+            select(Comment)
+            .where(Comment.id == id)
+            .where(
+                or_(
+                    Comment.commenter_id == subject_id,
+                )
+            )
+        )
+        async with self.session() as session:
+            db_comment = await session.scalar(stmt)
+            if not db_comment:
+                return False
+
+            await session.delete(db_comment)
+
+            history = CommentHistory(
+                registration_id=db_comment.registration_id,
+                commenter_id=db_comment.commenter_id,
+                content=db_comment.content,
+                orig_id=db_comment.id,
+                modified_by=subject_id,
+            )
+            session.add(history)
+            await session.commit()
+
+            await InvalidateSummaryHook().evaluate(db_comment.registration_id)
+            return True
+
+    async def get_commenter_name(self, comment_id: str) -> str:
+        async with self.session() as session:
+            stmt_comment = (
+                select(Comment)
+                .options(selectinload(Comment.commenter))
+                .where(Comment.id == comment_id)
+            )
+            db_comment = await session.scalar(stmt_comment)
+            if not db_comment:
+                raise NotFoundError("Comment not found")
+
+            if not db_comment.commenter:
+                return "(Deleted user)"
+
+            return f"{db_comment.commenter.first_name} {db_comment.commenter.last_name}"
