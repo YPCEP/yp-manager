@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/tf-deploy
     tags:
       - 'v*'
   workflow_dispatch: # Allows manual trigger from the Actions UI.
@@ -20,11 +19,15 @@ jobs:
 
     env:
       TF_VAR_railway_token: ${{ secrets.RAILWAY_TOKEN }}
-      TF_VAR_railway_project_id: ${{ secrets.RAILWAY_PROJECT_ID }}
-      TF_VAR_railway_environment_id: ${{ secrets.RAILWAY_ENVIRONMENT_ID }}
+      PROJECT_PROD: ${{ vars.PROJECT_PROD }}
+      PROJECT_STAGING: ${{ vars.PROJECT_STAGING }}
       DOMAIN_PROD: ${{ vars.DOMAIN_PROD || 'ypcep.org' }}
       DOMAIN_STAGING: ${{ vars.DOMAIN_STAGING || 'staging.ypcep.org' }}
+      ENVIRONMENT_STAGING: ${{ vars.ENVIRONMENT_STAGING }}
+      ENVIRONMENT_PROD: ${{ vars.ENVIRONMENT_PROD }}
       TF_VAR_domain_root: ${{ vars.DOMAIN_STAGING }}
+      TF_VAR_railway_project_id: ${{ vars.PROJECT_STAGING }}
+      TF_VAR_railway_environment_id: ${{ vars.ENVIRONMENT_STAGING }}
 
     steps:
       - name: Checkout Code
@@ -51,4 +54,4 @@ jobs:
 
       - name: Terraform Deploy Prod
         if: github.ref_type == 'tag'
-        run: TF_VAR_domain_root=$DOMAIN_PROD terraform apply -auto-approve
+        run: TF_VAR_domain_root=$DOMAIN_PROD TF_VAR_railway_project_id=$PROJECT_PROD TF_VAR_railway_environment_id=$ENVIRONMENT_PROD terraform apply -auto-approve
