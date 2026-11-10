@@ -86,7 +86,10 @@ if settings.environment != Environment.DEVELOPMENT:
 async def identify(request: Request, call_next):
     try:
         # Identify the user for posthog, while respecting analytics preferences.
-        # This queries the preferences in the database for every call, which is not ideal.
+        # TODO: This queries the user's preferences in the database on every
+        # request, even for static assets and unauthenticated calls. Cache the
+        # analytics preference on the session or in memory. This is a
+        # performance issue, not a correctness one.
         return await identify_middleware(request, call_next)
     except UnauthorizedError:
         response = RedirectResponse(url="/")

@@ -160,6 +160,10 @@ class InvitationService(AuthenticationService):
         except jwt.exceptions.PyJWTError:
             raise HTTPException(401, "Invalid invite token")
 
+        # TODO: The signed token is accepted without checking that the
+        # matching invitation is still pending in the database. A leaked or
+        # forwarded token can create the account until the JWT expires.
+        # Verify the stored invitation status and consume it atomically.
         await PendingInvitationRepository().accept(
             PendingInvitationUpdateModel(
                 email=email,
