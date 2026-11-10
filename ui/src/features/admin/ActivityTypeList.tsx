@@ -21,8 +21,7 @@ const ActivityTypeCreator = () => {
     }
 
     const id = (await execMutation(CreateActivityTypeDocument, { name: event.target.value }))?.activityType as
-      | string
-      | undefined;
+      string | undefined;
     if (!id) {
       return;
     }

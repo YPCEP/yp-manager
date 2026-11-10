@@ -64,8 +64,7 @@ const RegistrationReviewDetail = ({ id }: { id: string }) => {
 
   const syncData = async (fetchPolicy?: FetchPolicy) => {
     const registration = (await execQuery(RegistrationReviewDetailQueryDocument, { id }, fetchPolicy))?.registration as
-      | RegistrationData
-      | undefined;
+      RegistrationData | undefined;
     if (!registration) {
       toast.error("Registration was not found, or you do not have permission to view it.");
       return;

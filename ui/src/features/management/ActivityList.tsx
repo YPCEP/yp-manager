@@ -19,8 +19,7 @@ const ActivityListTable = ({ onSelect }: { onSelect?: (activity: ActivityData) =
 
   const handleDelete = async (activityId: string) => {
     const success = (await execMutation(ActivityListDeleteActivityDocument, { id: activityId }))?.activity as
-      | boolean
-      | undefined;
+      boolean | undefined;
     if (!success) {
       toast.error("Could not delete activity. Do you have permission to do so?");
       return;
@@ -39,8 +38,7 @@ const ActivityListTable = ({ onSelect }: { onSelect?: (activity: ActivityData) =
 
   const populateTable = async () => {
     const activities = (await execQuery(ActivityListQueryDocument, {}, "no-cache"))?.activities as
-      | ActivityData[]
-      | undefined;
+      ActivityData[] | undefined;
     if (!activities) {
       return;
     }

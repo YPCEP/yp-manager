@@ -94,8 +94,7 @@ const RegistrationDetail = ({ id }: { id: string }) => {
   const syncData = async (fetchPolicy?: FetchPolicy) => {
     const requestSequence = ++requestSequenceRef.current;
     const registrationData = (await execQuery(RegistrationDetailDocument, { id }, fetchPolicy))?.registration as
-      | RegistrationData
-      | undefined;
+      RegistrationData | undefined;
 
     // Ignore the response if a different registration was opened while it was in flight.
     if (requestSequence !== requestSequenceRef.current) {
