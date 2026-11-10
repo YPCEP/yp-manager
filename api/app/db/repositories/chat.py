@@ -1,11 +1,12 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, List
 
 from app.db.models.chat import Chat
+from app.db.models.user import User
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel
 from app.exceptions import NotFoundError
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import String, select
 
 
 class ChatModel(DataModel):
@@ -18,6 +19,27 @@ class ChatModel(DataModel):
 class ChatQueryModel(QueryModel):
     type: str
     search_term: str | None = None
+
+
+class ChatAdminQueryModel(QueryModel):
+    """Filters for the cross-user admin chat listing."""
+
+    user_id: str | None = None
+    type: str | None = None
+    search_term: str | None = None
+
+
+class ChatAdminModel(DataModel):
+    """A chat row plus the owning user, for the admin views."""
+
+    user_id: str
+    type: str
+    created_date: datetime
+    messages: list | dict | Any
+    user_first_name: str | None = None
+    user_last_name: str | None = None
+    user_email: str | None = None
+    registration_id: str | None = None
 
 
 class ChatCreateModel(BaseModel):
@@ -37,8 +59,6 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
             select(Chat).where(Chat.user_id == user_id).where(Chat.type == query.type)
         )
         if query.search_term:
-            from sqlalchemy import String
-
             stmt = stmt.where(
                 Chat.messages.cast(String).ilike(f"%{query.search_term}%")
             )
@@ -47,6 +67,81 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
         async with self.session() as session:
             chats = await session.scalars(stmt)
             return [ChatModel.model_validate(chat) for chat in chats]
+
+    async def list_all(self, query: ChatAdminQueryModel) -> List[ChatAdminModel]:
+        """List every chat in the system, across all users."""
+
+        # Cross-user reads are strictly limited to admins with the `chatadmin` feature.
+        # feature is enforced here rather than only at the call site. A caller
+        # that forgets the check still cannot read another user's chats.
+        await self.utils.check_feature("adminpanel")
+        await self.utils.check_feature("chat_admin")
+
+        stmt = (
+            select(Chat, User)
+            .join(User, User.id == Chat.user_id)
+            .order_by(Chat.created_date.desc(), Chat.id)
+        )
+
+        if query.user_id:
+            stmt = stmt.where(Chat.user_id == query.user_id)
+        if query.type:
+            stmt = stmt.where(Chat.type == query.type)
+        if query.search_term:
+            stmt = stmt.where(
+                Chat.messages.cast(String).ilike(f"%{query.search_term}%")
+            )
+
+        stmt = stmt.offset(query.start)
+        if query.limit > 0:
+            stmt = stmt.limit(query.limit)
+
+        async with self.session() as session:
+            rows = (await session.execute(stmt)).all()
+            return [
+                ChatAdminModel(
+                    id=chat.id,
+                    user_id=chat.user_id,
+                    type=chat.type,
+                    created_date=chat.created_date,
+                    messages=chat.messages,
+                    user_first_name=user.first_name,
+                    user_last_name=user.last_name,
+                    user_email=user.email,
+                    registration_id=user.registration_id,
+                )
+                for chat, user in rows
+            ]
+
+    async def read_admin(self, id: str) -> ChatAdminModel | None:
+        """
+        Read any chat by ID, ignoring ownership.
+        Like list_all, this is restricted to the admin panel.
+        """
+
+        await self.utils.check_feature("adminpanel")
+
+        stmt = (
+            select(Chat, User).join(User, User.id == Chat.user_id).where(Chat.id == id)
+        )
+
+        async with self.session() as session:
+            row = (await session.execute(stmt)).first()
+            if not row:
+                return None
+
+            chat, user = row
+            return ChatAdminModel(
+                id=chat.id,
+                user_id=chat.user_id,
+                type=chat.type,
+                created_date=chat.created_date,
+                messages=chat.messages,
+                user_first_name=user.first_name,
+                user_last_name=user.last_name,
+                user_email=user.email,
+                registration_id=user.registration_id,
+            )
 
     async def read(self, id: str) -> ChatModel | None:
         user_id = await self.utils.subject_id
