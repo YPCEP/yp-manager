@@ -49,6 +49,8 @@ async def roles_resolver(
 ) -> list[RoleData]:
     """Get all roles. The RoleData resolver control what information is actually visible."""
 
+    await info.context.require_auth()
+
     roles = await RoleRepository(token=info.context.token).list(RoleQueryModel())
 
     # By alias for private fields.
@@ -65,6 +67,15 @@ async def person_resolver(
 
     person = await UserRepository(token=info.context.token).read(id)
     if not person:
+        return None
+
+    # Only expose a person whose registration the subject can already read.
+    # Without this check, any user could look up any other user by ID and
+    # read their name and email address.
+    readable = await RegistrationRepository(info.context.token).read(
+        person.registration_id
+    )
+    if not readable:
         return None
 
     return PersonData(**person.model_dump())
@@ -187,6 +198,8 @@ async def activity_types_resolver(
 ) -> list[ActivityTypeData]:
     """Resolve all activity types."""
 
+    await info.context.require_auth()
+
     activity_types = await ActivityTypeRepository(token=info.context.token).list(
         ActivityTypeQueryModel()
     )
@@ -199,6 +212,8 @@ async def activity_types_resolver(
 async def group_resolver(info: strawberry.Info, id: str) -> GroupData | None:
     """Resolve a group by ID."""
 
+    await info.context.require_auth()
+
     group = await GroupRepository(token=info.context.token).read(id)
     if not group:
         return None
@@ -210,6 +225,8 @@ async def group_list_resolver(
     info: strawberry.Info,
 ) -> list[GroupData]:
     """Get all groups."""
+
+    await info.context.require_auth()
 
     groups = await GroupRepository(token=info.context.token).list(GroupQueryModel())
     return [GroupData(**group.model_dump()) for group in groups]

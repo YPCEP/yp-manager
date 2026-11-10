@@ -1,6 +1,12 @@
 from datetime import datetime
 
-from app.db.models import Comment, CommentHistory, CommentSubscription, Registration
+from app.db.models import (
+    Comment,
+    CommentHistory,
+    CommentSubscription,
+    Registration,
+    User,
+)
 from app.db.repositories.base import (
     DataModel,
     GenericRepository,
@@ -10,7 +16,6 @@ from app.exceptions import NotFoundError
 from app.hooks.comment_created import CommentCreatedHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
 from sqlalchemy import or_, select
-from sqlalchemy.orm import selectinload
 
 
 class CommentModel(DataModel):
@@ -148,16 +153,21 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
 
     async def get_commenter_name(self, comment_id: str) -> str:
         async with self.session() as session:
-            stmt_comment = (
-                select(Comment)
-                .options(selectinload(Comment.commenter))
+            stmt = (
+                select(User.first_name, User.last_name)
+                .join(Comment, Comment.commenter_id == User.id)
                 .where(Comment.id == comment_id)
             )
-            db_comment = await session.scalar(stmt_comment)
-            if not db_comment:
+            row = (await session.execute(stmt)).first()
+            if row:
+                return f"{row.first_name} {row.last_name}"
+
+            # No joined user means either the comment is missing or its
+            # commenter was deleted. Distinguish so callers keep the same error.
+            comment_exists = await session.scalar(
+                select(Comment.id).where(Comment.id == comment_id)
+            )
+            if not comment_exists:
                 raise NotFoundError("Comment not found")
 
-            if not db_comment.commenter:
-                return "(Deleted user)"
-
-            return f"{db_comment.commenter.first_name} {db_comment.commenter.last_name}"
+            return "(Deleted user)"

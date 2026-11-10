@@ -40,8 +40,13 @@ const AssignmentsCell = ({
 }) => (
   <>
     {assignments.map((assignment: AssignmentData) => {
-      const isParent = assignment.parent.id == registrationId;
+      const isParent = assignment.parent?.id == registrationId;
       const person = isParent ? assignment.child : assignment.parent;
+
+      // Skip assignments whose other side the current user cannot read.
+      if (!person) {
+        return null;
+      }
 
       return (
         <Button

@@ -57,10 +57,10 @@ type ActivityTypeMutation {
 
 type AssignmentData {
   id: String!
-  parent: RegistrationData!
-  child: RegistrationData!
-  assigner: RegistrationData!
   type: String!
+  parent: RegistrationData
+  child: RegistrationData
+  assigner: RegistrationData
 }
 
 input AssignmentInput {

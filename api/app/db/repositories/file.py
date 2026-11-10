@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import List
@@ -11,12 +12,25 @@ from app.db.repositories.base import DataModel, GenericRepository, QueryModel
 from app.exceptions import BadRequestError, NotFoundError
 from app.services.auth.authorization import AuthorizationService
 from app.shared.s3 import S3Core
-from pydantic import Field
 from sqlalchemy import select
 from starlette.datastructures import UploadFile
 
 logger = logging.getLogger(__name__)
 MAX_SIZE = 80 * 1024 * 1024  # 80MB
+
+
+def _safe_filename(filename: str | None) -> str:
+    """
+    Normalize a client-supplied filename for use inside an S3 key.
+
+    The upload filename is attacker controlled. Stripping directory
+    separators and non-alphanumeric characters keeps it from introducing
+    unexpected path segments or characters into the object key and URL.
+    """
+    base = (filename or "").replace("\\", "/").split("/")[-1]
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base)
+    base = base.strip("._")
+    return base or "file"
 
 
 class FileModelPublic(DataModel):
@@ -94,7 +108,7 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
             for file in files:
                 await file.seek(0)
                 uid = uuid.uuid4().hex[:16]
-                filename = f"registration-data/{uid}-{file.filename}"
+                filename = f"registration-data/{uid}-{_safe_filename(file.filename)}"
                 uri = f"{settings.s3_public_root}/{filename}"
 
                 # Track file in DB

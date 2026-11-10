@@ -76,9 +76,11 @@ export interface CommentData {
 
 export interface AssignmentData {
     id: string;
-    parent: RegistrationData;
-    child: RegistrationData;
-    assigner: RegistrationData;
+    // Assignment sides are resolved on demand and are null when the current
+    // user cannot read the related registration.
+    parent: RegistrationData | null;
+    child: RegistrationData | null;
+    assigner: RegistrationData | null;
     type: string;
 }
 

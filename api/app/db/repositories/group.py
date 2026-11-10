@@ -9,8 +9,7 @@ from app.db.models import (
     Registration,
 )
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import delete, select
 
 
 class GroupModel(DataModel):
@@ -43,22 +42,26 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
     async def list_by_registrations(
         self, registration_ids: typing.List[str]
     ) -> typing.List[typing.List[GroupModel]]:
+        """
+        Get the groups each registration is a member of, authorized for the
+        current subject. Returns a list parallel to `registration_ids`.
+        """
         stmt = (
-            select(Registration)
-            .options(selectinload(Registration.groups))
-            .where(Registration.id.in_(registration_ids))
-            .where(Registration.id.in_(await self.utils.readable_registrations))
+            select(GroupMemberLink.member_id, Group)
+            .join(Group, Group.id == GroupMemberLink.group_id)
+            .where(GroupMemberLink.member_id.in_(registration_ids))
+            .where(
+                GroupMemberLink.member_id.in_(await self.utils.readable_registrations)
+            )
         )
 
         groups = defaultdict(list)
 
         async with self.session() as session:
-            results = await session.scalars(stmt)
+            results = (await session.execute(stmt)).all()
 
-        for registration in results:
-            groups[registration.id] = [
-                GroupModel.model_validate(g) for g in registration.groups
-            ]
+        for member_id, group in results:
+            groups[member_id].append(GroupModel.model_validate(group))
 
         return [groups[id_] for id_ in registration_ids]
 
@@ -110,11 +113,10 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
             await session.refresh(db_group)
 
             if leaders is not None:
-                db_group.leaders.clear()
-                for leader_id in leaders:
+                for leader_id in sorted(set(leaders)):
                     writable_registrations = await self.utils.writable_registrations
                     stmt = (
-                        select(Registration)
+                        select(Registration.id)
                         .where(Registration.id == leader_id)
                         .where(Registration.id.in_(writable_registrations))
                     )
@@ -122,7 +124,9 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
                     if not leader:
                         continue
 
-                    db_group.leaders.append(leader)
+                    session.add(
+                        GroupLeaderLink(group_id=db_group.id, leader_id=leader_id)
+                    )
 
             await session.commit()
             return db_group.id
@@ -136,13 +140,7 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
     ) -> bool:
         await self.utils.check_feature("group_config")
 
-        stmt = (
-            select(Group)
-            .options(
-                selectinload(Group.leaders),
-            )
-            .where(Group.id == id)
-        )
+        stmt = select(Group).where(Group.id == id)
         async with self.session() as session:
             db_group = await session.scalar(stmt)
             if not db_group:
@@ -152,11 +150,13 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
                 db_group.name = name
 
             if leaders is not None:
-                db_group.leaders.clear()
-                for leader_id in list(set(leaders)):
+                await session.execute(
+                    delete(GroupLeaderLink).where(GroupLeaderLink.group_id == id)
+                )
+                for leader_id in sorted(set(leaders)):
                     writable_registrations = await self.utils.writable_registrations
                     stmt = (
-                        select(Registration)
+                        select(Registration.id)
                         .where(Registration.id == leader_id)
                         .where(Registration.id.in_(writable_registrations))
                     )
@@ -164,7 +164,7 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
                     if not leader:
                         continue
 
-                    db_group.leaders.append(leader)
+                    session.add(GroupLeaderLink(group_id=id, leader_id=leader_id))
 
             if registrations_open is not None:
                 db_group.registrations_open = registrations_open

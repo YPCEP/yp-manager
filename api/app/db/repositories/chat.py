@@ -68,8 +68,12 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
             return chat.id
 
     async def update(self, data: ChatUpdateModel) -> bool:
+        # Scope the update to the caller's own chats, so a leaked or guessed
+        # chat ID cannot be used to overwrite another user's history.
+        user_id = await self.utils.subject_id
+
         async with self.session() as session:
-            stmt = select(Chat).where(Chat.id == data.id)
+            stmt = select(Chat).where(Chat.id == data.id).where(Chat.user_id == user_id)
             chat = await session.scalar(stmt)
             if not chat:
                 raise NotFoundError("Chat not found")

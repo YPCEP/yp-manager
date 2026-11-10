@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { OnboardingRegistrationsDocument, OnboardingWriteStageDataDocument } from "@/graphql";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { execMutation, execQuery } from "@/lib/graphql/client";
-import { RegistrationData } from "@/lib/graphql/schema";
+import { AssignmentData, RegistrationData } from "@/lib/graphql/schema";
 import { useSearchParamsSetter } from "@/lib/hooks";
 import { STAGE_KEY, getFirstName, getFullName, getProfilePhoto } from "@/lib/registrations";
 import { ArrowRightLeft, Circle, Clock, MessageSquareText, User } from "lucide-react";
@@ -28,6 +28,11 @@ const COLUMNS: ColData[] = [
   { id: "awaiting", title: "Awaiting Response", color: "text-orange-400" },
   { id: "onboarding", title: "Onboarding", color: "text-blue-400" }
 ];
+
+// Assignment whose parent the current user can read.
+type ReadableAssignment = AssignmentData & { parent: RegistrationData };
+
+const hasReadableParent = (assignment: AssignmentData): assignment is ReadableAssignment => assignment.parent !== null;
 
 const OnboardingDesktop = ({
   registrations,
@@ -172,6 +177,7 @@ const OnboardingDesktop = ({
                       >
                         {reg.assignments
                           .filter((assignment) => assignment.type == "supervisor")
+                          .filter(hasReadableParent)
                           .filter((assignment) => assignment.parent.id !== reg.id)
                           .map((assignment) => {
                             const parent = assignment.parent;
@@ -412,6 +418,7 @@ const OnboardingMobile = ({
                       // This does not link to the supervisor's registration on mobile.
                       reg.assignments
                         .filter((assignment) => assignment.type == "supervisor")
+                        .filter(hasReadableParent)
                         .filter((assignment) => assignment.parent.id !== reg.id)
                         .map((assignment) => {
                           const parent = assignment.parent;

@@ -1,16 +1,17 @@
 from app.db.models import (
     Group,
+    GroupMemberLink,
     MatchCache,
     MatchFeedback,
     Preferences,
     Registration,
+    Role,
     User,
 )
 from app.db.repositories.base import GenericRepository, QueryModel
 from app.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from pydantic import BaseModel
 from sqlalchemy import and_, delete, func, or_, select
-from sqlalchemy.orm import selectinload
 
 
 class MatchOutput(BaseModel):
@@ -144,7 +145,6 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
         async with self.session() as session:
             stmt = (
                 select(Registration)
-                .options(selectinload(Registration.comments))
                 .where(Registration.id != target_id)
                 .where(Registration.role_id == candidate_role)
                 .where(Registration.status != "pending")
@@ -181,51 +181,70 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
             results = await session.scalars(stmt)
             return [RegistrationModel.model_validate(result) for result in results]
 
-    def _create_output(self, matches: list[MatchCache]) -> list[MatchOutput]:
+    async def _create_output(self, matches: list[MatchCache]) -> list[MatchOutput]:
+        """
+        Build the flat output for a set of matches.
+
+        Registration data, roles, and groups are fetched with explicit
+        queries instead of eager-loaded ORM relationships.
+        """
+        registration_ids = set()
+        for match in matches:
+            registration_ids.add(match.target_id)
+            if match.candidate_id:
+                registration_ids.add(match.candidate_id)
+
+        if not registration_ids:
+            return []
+
+        async with self.session() as session:
+            reg_stmt = (
+                select(Registration.id, Registration.data, Role.name)
+                .join(Role, Role.id == Registration.role_id)
+                .where(Registration.id.in_(registration_ids))
+            )
+            reg_rows = (await session.execute(reg_stmt)).all()
+            reg_data = {row.id: row.data for row in reg_rows}
+            role_names = {row.id: row.name for row in reg_rows}
+
+            group_stmt = (
+                select(GroupMemberLink.member_id, Group.name)
+                .join(Group, Group.id == GroupMemberLink.group_id)
+                .where(GroupMemberLink.member_id.in_(registration_ids))
+            )
+            group_rows = (await session.execute(group_stmt)).all()
+
+        group_names: dict[str, str] = {}
+        for member_id, group_name in group_rows:
+            group_names.setdefault(member_id, group_name)
+
+        def display_name(registration_id: str | None) -> str:
+            data = reg_data.get(registration_id) or {}
+            first = data.get("First Name", "")
+            last = data.get("Last Name", "")
+            return f"{first} {last}".strip() or "Unknown"
+
         outputs = []
         for match in matches:
-            target_data = match.target.data or {}
-            target_fname = target_data.get("First Name", "")
-            target_lname = target_data.get("Last Name", "")
-            target_name = f"{target_fname} {target_lname}".strip() or "Unknown"
-
-            target_role = match.target.role.name if match.target.role else "Unknown"
-            target_group = (
-                match.target.groups[0].name if match.target.groups else "Unknown"
+            outputs.append(
+                MatchOutput(
+                    target_id=match.target_id,
+                    target_name=display_name(match.target_id),
+                    target_role=role_names.get(match.target_id, "Unknown"),
+                    target_group=group_names.get(match.target_id, "Unknown"),
+                    candidate_id=match.candidate_id,
+                    candidate_name=display_name(match.candidate_id),
+                    candidate_role=role_names.get(match.candidate_id, "Unknown"),
+                    score=match.score,
+                    summary=match.summary,
+                )
             )
-
-            candidate_data = match.candidate.data or {}
-            candidate_fname = candidate_data.get("First Name", "")
-            candidate_lname = candidate_data.get("Last Name", "")
-            candidate_name = f"{candidate_fname} {candidate_lname}".strip() or "Unknown"
-
-            candidate_role = (
-                match.candidate.role.name if match.candidate.role else "Unknown"
-            )
-
-            output = MatchOutput(
-                target_id=match.target_id,
-                target_name=target_name,
-                target_role=target_role,
-                target_group=target_group,
-                candidate_id=match.candidate_id,
-                candidate_name=candidate_name,
-                candidate_role=candidate_role,
-                score=match.score,
-                summary=match.summary,
-            )
-            outputs.append(output)
         return outputs
 
     async def list_matches(self) -> list[MatchOutput]:
         readable_registrations = await self.utils.readable_registrations
         stmt = (
             select(MatchCache)
-            .options(
-                selectinload(MatchCache.target).selectinload(Registration.role),
-                selectinload(MatchCache.target).selectinload(Registration.groups),
-                selectinload(MatchCache.candidate).selectinload(Registration.role),
-            )
             .where(MatchCache.target_id.in_(readable_registrations))
             .where(MatchCache.candidate_id.in_(readable_registrations))
             .where(MatchCache.score >= 8)
@@ -233,7 +252,7 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
         )
         async with self.session() as session:
             matches = await session.scalars(stmt)
-        return self._create_output(matches)
+            return await self._create_output(list(matches))
 
     async def my_matches(self) -> list[MatchOutput]:
         user_id = await self.utils.subject_id
@@ -245,11 +264,6 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
 
         stmt = (
             select(MatchCache)
-            .options(
-                selectinload(MatchCache.target).selectinload(Registration.role),
-                selectinload(MatchCache.target).selectinload(Registration.groups),
-                selectinload(MatchCache.candidate).selectinload(Registration.role),
-            )
             .where(MatchCache.target_id == registration_id)
             .where(MatchCache.candidate_id.in_(readable_registrations))
             .where(MatchCache.score >= 8)
@@ -257,8 +271,7 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
         )
         async with self.session() as session:
             matches = await session.scalars(stmt)
-
-        outputs = self._create_output(matches)
+            outputs = await self._create_output(list(matches))
 
         unique_outputs = []
         seen_candidates = set()

@@ -84,7 +84,7 @@ const RegistrationActions = ({
   const flags = registrationData.role?.flags;
 
   const supervisors = registrationData.assignments.filter((a) => a.type == "supervisor");
-  const isSupervised = supervisors.find((a) => a.parent.id == self?.registration.id);
+  const isSupervised = supervisors.find((a) => a.parent?.id == self?.registration.id);
 
   const defaultAssignments = registrationData.assignments.filter((assignment) => assignment.type == "default");
 
@@ -112,7 +112,7 @@ const RegistrationActions = ({
     // Remove self as supervisor.
     // Loop just in case of duplicates.
     if (isSupervised) {
-      const ownSupervisionAssignments = supervisors.filter((a) => a.parent.id == self?.registration.id);
+      const ownSupervisionAssignments = supervisors.filter((a) => a.parent?.id == self?.registration.id);
       for (const assignment of ownSupervisionAssignments) {
         const response = (await execMutation(RegistrationDetailRemoveSupervisorDocument, { id: assignment.id }))
           ?.assignment as boolean | undefined;
@@ -676,7 +676,10 @@ const RegistrationActions = ({
                 {defaultAssignments.map((assignment: AssignmentData) => {
                   // If registrant is the parent, get their children (and vice versa)
                   const assignedPerson =
-                    assignment.parent.id == registrationData.id ? assignment.child : assignment.parent;
+                    assignment.parent?.id == registrationData.id ? assignment.child : assignment.parent;
+                  if (!assignedPerson) {
+                    return null;
+                  }
                   return (
                     <HStack
                       key={assignment.id}

@@ -65,8 +65,12 @@ class EmailCore:
 
         msg.attach(MIMEText(html, "html"))
 
-        # Don't send emails in dev, unless explicitly allowed
+        # Don't send emails in dev, unless explicitly allowed.
         if settings.environment != Environment.PRODUCTION and not allow_dev:
+            # TODO: This logs the full message body, which includes
+            # magic-link tokens and other personal data. Keep non-production
+            # logs local and never ship them to shared logging before
+            # changing this.
             logger.debug("Email not sent in dev: %s", msg.as_string())
             return
 

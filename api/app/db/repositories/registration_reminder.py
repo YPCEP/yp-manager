@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from app.config import settings
 from app.db.models import (
     Group,
+    GroupMemberLink,
     Preferences,
     Registration,
     Role,
@@ -13,7 +14,6 @@ from app.db.models import (
 from app.shared.db import DBCore
 from pydantic import BaseModel
 from sqlalchemy import null, or_, select
-from sqlalchemy.orm import selectinload
 
 logger = logging.getLogger(__name__)
 
@@ -45,16 +45,32 @@ class RegistrationReminderRepository(DBCore):
         now = datetime.now(UTC)
 
         reg_stmt = (
-            select(Registration)
-            .options(selectinload(Registration.groups), selectinload(Registration.role))
+            select(
+                Registration.id,
+                Registration.data,
+                Registration.created_date,
+                Role.name.label("role_name"),
+            )
+            .join(Role, Role.id == Registration.role_id)
             .where(Registration.status == "pending")
             .where(Registration.reminder_date.is_not(None))
             .where(Registration.reminder_date < now)
         )
 
         async with self.session() as session:
-            registrations = (await session.scalars(reg_stmt)).fetchall()
-            registration_ids = [r.id for r in registrations]
+            registrations = (await session.execute(reg_stmt)).all()
+            registration_ids = [row.id for row in registrations]
+
+            # Load group memberships for the pending registrations.
+            group_stmt = (
+                select(GroupMemberLink.member_id, Group.id, Group.name)
+                .join(Group, Group.id == GroupMemberLink.group_id)
+                .where(GroupMemberLink.member_id.in_(registration_ids))
+            )
+            group_rows = (await session.execute(group_stmt)).all()
+            groups_by_registration = defaultdict(list)
+            for member_id, group_id, group_name in group_rows:
+                groups_by_registration[member_id].append((group_id, group_name))
 
             leaders_stmt = (
                 select(User.email, Group.id)
@@ -90,17 +106,16 @@ class RegistrationReminderRepository(DBCore):
             output = []
 
             for registration in registrations:
+                groups = groups_by_registration[registration.id]
+
                 # Group name is first group.
                 # For new registrations, there should always be one, but check just in case.
-                group_name = "Unknown"
-                if len(registration.groups) > 0:
-                    group_name = registration.groups[0].name
+                group_name = groups[0][1] if groups else "Unknown"
 
                 # For each group, get the leader emails.
                 recipients = set()
-                for group in registration.groups:
-                    emails = group_emails.get(group.id, [])
-                    recipients.update(emails)
+                for group_id, _ in groups:
+                    recipients.update(group_emails.get(group_id, []))
                 recipients = list(recipients)
 
                 reg_data = registration.data
@@ -109,7 +124,7 @@ class RegistrationReminderRepository(DBCore):
 
                 model = RegistrationReminderModel(
                     registration_id=registration.id,
-                    role_name=registration.role.name,
+                    role_name=registration.role_name,
                     group_name=group_name,
                     first_name=first_name,
                     last_name=last_name,

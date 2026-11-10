@@ -7,6 +7,12 @@ server {
 
     client_max_body_size 400M;
 
+     # Baseline security headers. The application is not meant to be framed by
+     # other origins, and these headers are safe to add at the server level.
+     add_header X-Content-Type-Options "nosniff" always;
+     add_header X-Frame-Options "SAMEORIGIN" always;
+     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
     location / {
         # Use variable to always force resolution.
         set $ui_backend ${UI_URL};

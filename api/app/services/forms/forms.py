@@ -163,10 +163,12 @@ class FormService(S3Core, EmailCore):
         if settings.environment == Environment.PRODUCTION:
             captcha_response = await self.verify_captcha(token=token)
             if captcha_response < 0.5:
+                # Only capture the score. The full form data contains PII
+                # (name, email, resume details) and must not be sent to analytics.
                 posthog_client.capture(
                     event="captcha_failed",
                     distinct_id=data.get("email"),
-                    properties={"data": data, "captcha_score": captcha_response},
+                    properties={"captcha_score": captcha_response},
                 )
                 return False
 
@@ -240,7 +242,6 @@ class FormService(S3Core, EmailCore):
             "data": {str(k): str(v) for k, v in registration_data_dict.items()},
         }
         content = template.render(template_data)
-        print(content)
 
         await self.send_message(recipients, subject, content)
 

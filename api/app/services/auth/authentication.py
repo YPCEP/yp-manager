@@ -205,6 +205,10 @@ class AuthenticationService(DataUtils, EmailCore):
             raise BadRequestError("Invalid email address.")
 
         # Generate token
+        # TODO: Add a unique token ID (jti) that is marked as used after the
+        # first login, so a magic link cannot be replayed within its 10 minute
+        # lifetime. The token is currently a bearer credential with no
+        # server-side single-use tracking.
         exp = datetime.now(UTC) + timedelta(minutes=10)
         data = {
             "email": address,

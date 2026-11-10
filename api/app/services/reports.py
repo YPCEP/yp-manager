@@ -119,6 +119,10 @@ class ReportService(DataUtils):
             group_name = group_map.get(reg.id, "Unknown")
             add_to_timeline(reg.created_date, group_name)
 
+        # TODO: This loads every readable activity, comment, and assignment
+        # (with all of its related registrations eagerly loaded) into memory to
+        # build a per-week count. Replace these with grouped COUNT queries so
+        # the report stays cheap as the dataset grows.
         activities = await self.activity_repo.list(ActivityQueryModel(limit=0))
         for activity in activities:
             group_name = group_map.get(activity.assigned_to_id, "Unknown")
@@ -131,7 +135,7 @@ class ReportService(DataUtils):
 
         assignments = await self.assignment_repo.list(AssignmentQueryModel(limit=0))
         for assignment in assignments:
-            group_name = group_map.get(assignment.child.id, "Unknown")
+            group_name = group_map.get(assignment.child_id, "Unknown")
             add_to_timeline(assignment.created_date, group_name)
 
         formatted_timeline = []
