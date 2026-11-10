@@ -7,4 +7,9 @@
 __pycache__
 .pytest_cache/
 
+# Editor backups and local scratch files.
+*~
+*.bak
+*.orig
+
 dev_data

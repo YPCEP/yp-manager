@@ -1,8 +1,7 @@
-from app.db.models import Registration, User
+from app.db.models import Registration, Role, User
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import delete, select
 
 
 class RegistrationNameModel(BaseModel):
@@ -47,18 +46,21 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
             return False
 
         async with self.session() as session:
-            stmt = (
-                select(User)
-                .options(selectinload(User.registration))
-                .options(selectinload(User.registration, Registration.role))
+            # Read the subject's true role features without loading the
+            # registration relationship.
+            features_stmt = (
+                select(Role.features)
+                .join(Registration, Registration.role_id == Role.id)
+                .join(User, User.registration_id == Registration.id)
                 .where(User.id == own_id)
             )
-
-            own_user = await session.scalar(stmt)
-            if not own_user:
+            features = await session.scalar(features_stmt)
+            if not features or "proxy" not in features:
                 return False
 
-            if "proxy" not in own_user.registration.role.features:
+            stmt = select(User).where(User.id == own_id)
+            own_user = await session.scalar(stmt)
+            if not own_user:
                 return False
 
             own_user.proxy_role_id = role
@@ -131,16 +133,16 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
         Deletes a user account and its associated registration data.
         """
         async with self.session() as session:
-            stmt = (
-                select(User)
-                .options(selectinload(User.registration))
-                .where(User.id == user_id)
-            )
+            stmt = select(User).where(User.id == user_id)
             user = await session.scalar(stmt)
             if not user:
                 return False
 
-            await session.delete(user.registration)
+            if user.registration_id:
+                await session.execute(
+                    delete(Registration).where(Registration.id == user.registration_id)
+                )
+
             await session.delete(user)
             await session.commit()
 

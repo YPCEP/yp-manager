@@ -9,7 +9,6 @@ from app.hooks.data_change import RegDataChangeHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
 from pydantic import Field
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import selectinload
 
 
 class ActivityTypeModel(DataModel):
@@ -111,11 +110,7 @@ class ActivityTypeRepository(
     ) -> bool:
         await self.utils.check_feature("activity_management")
 
-        stmt = (
-            select(ActivityType)
-            .options(selectinload(ActivityType.dependants))
-            .where(ActivityType.id == id)
-        )
+        stmt = select(ActivityType).where(ActivityType.id == id)
         async with self.session() as session:
             db_activity_type = await session.scalar(stmt)
             if not db_activity_type:
@@ -137,8 +132,12 @@ class ActivityTypeRepository(
             await session.commit()
             await session.refresh(db_activity_type)
 
-            for activity in db_activity_type.dependants:
-                await RegDataChangeHook().evaluate(activity.assigned_to_id)
+            dependant_stmt = select(Activity.assigned_to_id).where(
+                Activity.activity_type_id == id
+            )
+            dependant_ids = await session.scalars(dependant_stmt)
+            for registration_id in dependant_ids:
+                await RegDataChangeHook().evaluate(registration_id)
 
             stmt = select(Registration.id).where(
                 Registration.role_id.in_(db_activity_type.required_role_ids)
@@ -171,17 +170,17 @@ class ActivityTypeRepository(
             if db_activity:
                 return False
 
-            stmt = (
-                select(ActivityType)
-                .options(selectinload(ActivityType.dependants))
-                .where(ActivityType.id == id)
-            )
+            stmt = select(ActivityType).where(ActivityType.id == id)
             db_activity_type = await session.scalar(stmt)
             if not db_activity_type:
                 return False
 
-            for activity in db_activity_type.dependants:
-                await RegDataChangeHook().evaluate(activity.assigned_to_id)
+            dependant_stmt = select(Activity.assigned_to_id).where(
+                Activity.activity_type_id == id
+            )
+            dependant_ids = await session.scalars(dependant_stmt)
+            for registration_id in dependant_ids:
+                await RegDataChangeHook().evaluate(registration_id)
 
             stmt = select(Registration.id).where(
                 Registration.role_id.in_(db_activity_type.required_role_ids)
@@ -199,6 +198,31 @@ class ActivityTypeRepository(
 class ActivityRepository(
     GenericRepository[ActivityModel, ActivityQueryModel, Activity]
 ):
+
+    async def read(self, id: str) -> ActivityModel | None:
+        """
+        Read an activity, authorized for the current subject.
+
+        An activity is visible when either participant is a registration the subject can read.
+        """
+        readable_registrations = await self.utils.readable_registrations
+
+        stmt = (
+            select(Activity)
+            .where(Activity.id == id)
+            .where(
+                or_(
+                    Activity.assigned_to_id.in_(readable_registrations),
+                    Activity.assigned_by_id.in_(readable_registrations),
+                )
+            )
+        )
+
+        async with self.session() as session:
+            result = await session.scalar(stmt)
+            if result:
+                return ActivityModel.model_validate(result)
+            return None
 
     async def create(
         self,
@@ -274,7 +298,6 @@ class ActivityRepository(
 
             stmt = (
                 select(Activity)
-                .options(selectinload(Activity.activity_type))
                 .where(Activity.id == id)
                 .where(
                     or_(
@@ -332,7 +355,6 @@ class ActivityRepository(
 
         stmt = (
             select(Activity)
-            .options(selectinload(Activity.activity_type))
             .where(Activity.id == id)
             .where(
                 or_(
@@ -375,9 +397,6 @@ class ActivityRepository(
             .where(Activity.assigned_to_id.in_(readable_registrations))
             .where(Activity.assigned_by_id.in_(readable_registrations))
             .offset(query.start)
-            .options(
-                selectinload(Activity.assigned_to), selectinload(Activity.assigned_by)
-            )
         )
         if query.limit > 0:
             stmt = stmt.limit(query.limit)

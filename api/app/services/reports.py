@@ -131,7 +131,7 @@ class ReportService(DataUtils):
 
         assignments = await self.assignment_repo.list(AssignmentQueryModel(limit=0))
         for assignment in assignments:
-            group_name = group_map.get(assignment.child.id, "Unknown")
+            group_name = group_map.get(assignment.child_id, "Unknown")
             add_to_timeline(assignment.created_date, group_name)
 
         formatted_timeline = []

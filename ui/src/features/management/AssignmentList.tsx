@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { AssignmentListDeleteAssignmentDocument, AssignmentsTableQueryDocument } from "@/graphql";
 import { execMutation, execQuery } from "@/lib/graphql/client";
-import { AssignmentData, GroupData } from "@/lib/graphql/schema";
+import { AssignmentData, GroupData, RegistrationData } from "@/lib/graphql/schema";
 import { getFullName } from "@/lib/registrations";
 import { FetchPolicy } from "@apollo/client";
 import { Earth, Link2 } from "lucide-react";
@@ -23,8 +23,7 @@ const AssignmentListTable = () => {
     }
 
     const success = (await execMutation(AssignmentListDeleteAssignmentDocument, { id: assignmentId }))?.assignment as
-      | boolean
-      | undefined;
+      boolean | undefined;
     if (!success) {
       toast.error("Could not delete assignment. Do you have permission to do so?");
       return;
@@ -45,8 +44,16 @@ const AssignmentListTable = () => {
     populateTable();
   }, []);
 
+  // Assignments whose sides the current user can read.
+  type ReadableAssignment = AssignmentData & {
+    parent: RegistrationData;
+    child: RegistrationData;
+  };
+
+  const hasReadableSides = (a: AssignmentData): a is ReadableAssignment => a.parent !== null && a.child !== null;
+
   const getGroupAssignments = (group: GroupData) => {
-    return assignments?.filter((a) => {
+    return assignments?.filter(hasReadableSides).filter((a) => {
       const assignmentGroups = [...a.parent.groups, ...a.child.groups];
       return assignmentGroups.some((g) => g.id == group.id);
     });

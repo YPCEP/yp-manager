@@ -6,6 +6,7 @@ from app.db.models import (
     Comment,
     CommentSubscription,
     Group,
+    GroupMemberLink,
     Preferences,
     Registration,
     RegistrationHistory,
@@ -18,8 +19,7 @@ from app.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.hooks.data_change import RegDataChangeHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
 from pydantic import BaseModel, Field
-from sqlalchemy import String, and_, desc, func, null, or_, select
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy import String, and_, delete, desc, func, null, or_, select
 
 
 class RegistrationModel(DataModel):
@@ -78,17 +78,15 @@ class RegistrationRepository(
         self, registration_id: str
     ) -> list[RegistrationSubscriberModel]:
         stmt = (
-            select(CommentSubscription)
-            .options(selectinload(CommentSubscription.subscriber))
+            select(CommentSubscription.subscriber_id, User.email)
+            .join(User, User.id == CommentSubscription.subscriber_id)
             .where(CommentSubscription.registration_id == registration_id)
         )
         async with self.session() as session:
-            subs = await session.scalars(stmt)
+            rows = (await session.execute(stmt)).all()
             return [
-                RegistrationSubscriberModel(
-                    id=sub.subscriber_id, email=sub.subscriber.email
-                )
-                for sub in subs
+                RegistrationSubscriberModel(id=subscriber_id, email=email)
+                for subscriber_id, email in rows
             ]
 
     async def read(self, id: str) -> RegistrationModel | None:
@@ -144,13 +142,20 @@ class RegistrationRepository(
                 status=status,
                 reminder_date=None,
             )
-            if group_id:
-                group_stmt = select(Group).where(Group.id == group_id)
-                db_group = await session.scalar(group_stmt)
-                if db_group:
-                    registration.groups.append(db_group)
-
             session.add(registration)
+
+            if group_id:
+                # Link the group through the join table instead of mutating a
+                # relationship collection.
+                db_group_id = await session.scalar(
+                    select(Group.id).where(Group.id == group_id)
+                )
+                if db_group_id:
+                    await session.flush()
+                    session.add(
+                        GroupMemberLink(group_id=db_group_id, member_id=registration.id)
+                    )
+
             await session.commit()
 
         # Run hook
@@ -276,9 +281,6 @@ class RegistrationRepository(
                     Registration.data[query.data_key].astext.in_(query.data_values)
                 )
 
-        if query.only_assigned or query.unassigned:
-            stmt = stmt.options(selectinload(Registration.assignments))
-
         async with self.session() as session:
             if query.search_term:
                 # Construct tsvector query.
@@ -359,11 +361,7 @@ class RegistrationRepository(
         return await self._update(data, system=True)
 
     async def _update(self, data: RegistrationUpdateModel, system: bool) -> bool:
-        stmt = (
-            select(Registration)
-            .options(selectinload(Registration.groups))
-            .where(Registration.id == data.id)
-        )
+        stmt = select(Registration).where(Registration.id == data.id)
 
         if not system:
             writable_registrations = await self.utils.writable_registrations
@@ -422,11 +420,18 @@ class RegistrationRepository(
             if data.group:
                 await self.utils.check_feature("allgroups")
 
-                group_stmt = select(Group).where(Group.id == data.group)
-                db_group = await session.scalar(group_stmt)
-                db_registration.groups.clear()
-                if db_group:
-                    db_registration.groups.append(db_group)
+                group_stmt = select(Group.id).where(Group.id == data.group)
+                db_group_id = await session.scalar(group_stmt)
+
+                # Replace the registration's group membership explicitly
+                # instead of mutating a lazily loaded relationship.
+                await session.execute(
+                    delete(GroupMemberLink).where(GroupMemberLink.member_id == data.id)
+                )
+                if db_group_id:
+                    session.add(
+                        GroupMemberLink(group_id=db_group_id, member_id=data.id)
+                    )
 
             if data.role:
                 writable_roles = await self.utils.writable_roles
@@ -443,7 +448,6 @@ class RegistrationRepository(
 
         stmt = (
             select(Registration)
-            .options(joinedload(Registration.role))
             .where(Registration.id == id)
             .where(Registration.id.in_(writable_registrations))
         )
@@ -522,15 +526,28 @@ class RegistrationRepository(
             await session.commit()
 
     async def read_public(self, id: str) -> dict:
-        stmt = (
-            select(Registration)
-            .options(selectinload(Registration.groups), selectinload(Registration.role))
-            .where(Registration.id == id)
-        )
+        stmt = select(Registration).where(Registration.id == id)
         async with self.session() as session:
             registration = await session.scalar(stmt)
             if not registration:
                 raise NotFoundError("Registration not found")
+
+            # Fetch the group and role names with explicit queries instead
+            # of eagerly loading the relationships.
+            group_stmt = (
+                select(Group.name)
+                .join(GroupMemberLink, GroupMemberLink.group_id == Group.id)
+                .where(GroupMemberLink.member_id == id)
+                .limit(1)
+            )
+            group_name = await session.scalar(group_stmt)
+
+            role_stmt = (
+                select(Role.name)
+                .join(Registration, Registration.role_id == Role.id)
+                .where(Registration.id == id)
+            )
+            role_name = await session.scalar(role_stmt)
 
             REGISTRATION_FIELD_WHITELIST = [
                 "College Or Vocational School",
@@ -556,35 +573,36 @@ class RegistrationRepository(
                 if field in registration.data:
                     clean_data[field] = registration.data[field]
 
-            if len(registration.groups) > 0:
-                group = registration.groups[0]
-                clean_data["__Group"] = group.name
+            if group_name:
+                clean_data["__Group"] = group_name
 
-            if registration.role:
-                clean_data["__Role"] = registration.role.name
+            if role_name:
+                clean_data["__Role"] = role_name
 
             return clean_data
 
     async def allows_ai(self, id: str) -> bool:
         """
-        Check if the current user has access to AI summaries and if the target registration permits AI data processing.
-        Returns an error string if not permitted, else None.
+        Check if the target registration permits AI data processing.
+        Returns False when the registration's owner has opted out.
         Authorization is not checked.
         """
 
         stmt = (
-            select(Registration)
-            .options(selectinload(Registration.user).selectinload(User.preferences))
-            .where(Registration.id == id)
+            select(Preferences.allow_ai)
+            .join(User, User.id == Preferences.user_id)
+            .where(User.registration_id == id)
         )
         async with self.session() as session:
-            registration = await session.scalar(stmt)
-            if not registration:
+            registration_exists = await session.scalar(
+                select(Registration.id).where(Registration.id == id)
+            )
+            if not registration_exists:
                 raise NotFoundError("Registration not found")
 
-            if registration.user and registration.user.preferences:
-                if not registration.user.preferences.allow_ai:
-                    return False
+            allow_ai = await session.scalar(stmt)
+            if allow_ai is False:
+                return False
 
         return True
 
@@ -598,25 +616,23 @@ class RegistrationRepository(
         kw_query, raw_query = build_registration_search_terms(keywords)
 
         async with self.session() as session:
-            stmt = (
-                select(Registration)
-                .options(selectinload(Registration.groups))
-                .where(Registration.id == target_id)
+            target_exists = await session.scalar(
+                select(Registration.id).where(Registration.id == target_id)
             )
-            target_registration = await session.scalar(stmt)
-            if not target_registration:
+            if not target_exists:
                 return []
+
+            target_group_stmt = select(GroupMemberLink.group_id).where(
+                GroupMemberLink.member_id == target_id
+            )
+            target_group_ids = list(await session.scalars(target_group_stmt))
 
             stmt = (
                 select(Registration.id)
                 .where(Registration.id != target_id)
                 .where(Registration.role_id == candidate_role)
                 .where(Registration.status != "pending")
-                .where(
-                    Registration.groups.any(
-                        Group.id.in_([group.id for group in target_registration.groups])
-                    )
-                )
+                .where(Registration.groups.any(Group.id.in_(target_group_ids)))
                 .where(
                     or_(
                         Registration.search_vector.op("@@")(

@@ -4,17 +4,23 @@ from datetime import datetime
 
 from app.db.models import Assignment, AssignmentHistory, Registration, User
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel
-from app.db.repositories.registration import RegistrationModel
 from app.hooks.assignment_created import AssignmentCreatedHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import or_, select
 
 
 class AssignmentModel(DataModel):
-    parent: RegistrationModel
-    child: RegistrationModel
-    assigner: RegistrationModel
+    """
+    A flat assignment row.
+
+    Only IDs of the related registrations are carried, so a repository
+    method can never accidentally embed and disclose nested registrations.
+    The GraphQL layer resolves each side through an authorized dataloader.
+    """
+
+    parent_id: str
+    child_id: str
+    assigner_id: str
     created_date: datetime
     type: str
 
@@ -84,13 +90,23 @@ class AssignmentRepository(
             return db_assignment.id
 
     async def read(self, id: str) -> AssignmentModel | None:
+        """
+        Read an assignment, authorized for the current subject.
+
+        An assignment is visible when any of the registrations involved (parent, child, or assigner)
+        is a registration the subject can read.
+        """
+        readable_registrations = await self.utils.readable_registrations
+
         stmt = (
             select(Assignment)
             .where(Assignment.id == id)
-            .options(
-                selectinload(Assignment.parent),
-                selectinload(Assignment.child),
-                selectinload(Assignment.assigner),
+            .where(
+                or_(
+                    Assignment.parent_id.in_(readable_registrations),
+                    Assignment.child_id.in_(readable_registrations),
+                    Assignment.assigner_id.in_(readable_registrations),
+                )
             )
         )
         async with self.session() as session:
@@ -133,14 +149,19 @@ class AssignmentRepository(
         return True
 
     async def list(self, query: AssignmentQueryModel) -> list[AssignmentModel]:
+        """List assignments, limited to registrations the subject can read."""
+        readable_registrations = await self.utils.readable_registrations
+
         stmt = (
             select(Assignment)
-            .offset(query.start)
-            .options(
-                selectinload(Assignment.parent),
-                selectinload(Assignment.child),
-                selectinload(Assignment.assigner),
+            .where(
+                or_(
+                    Assignment.parent_id.in_(readable_registrations),
+                    Assignment.child_id.in_(readable_registrations),
+                    Assignment.assigner_id.in_(readable_registrations),
+                )
             )
+            .offset(query.start)
         )
         if query.limit > 0:
             stmt = stmt.limit(query.limit)
@@ -161,11 +182,6 @@ class AssignmentRepository(
 
         stmt = (
             select(Assignment, Registration)
-            .options(
-                selectinload(Assignment.parent),
-                selectinload(Assignment.child),
-                selectinload(Assignment.assigner),
-            )
             .where(
                 (Assignment.parent_id == Registration.id)
                 | (Assignment.child_id == Registration.id)

@@ -151,10 +151,20 @@ class RegistrationData:
 
     @classmethod
     def from_model(cls, model: RegistrationModel) -> "RegistrationData":
-        """Create the GraphQL type from a RegistrationModel.
+        """
+        Creates a new instance of RegistrationData from a given RegistrationModel.
 
-        Cached AI fields are excluded, since they are exposed through
-        their own resolvers and can be large.
+        This method acts as a factory method that initializes a RegistrationData object
+        using data derived from a RegistrationModel instance. It excludes specific fields
+        from the model while constructing the RegistrationData object.
+
+        Parameters:
+        model (RegistrationModel): The RegistrationModel instance to convert to a new
+        RegistrationData object.
+
+        Returns:
+        RegistrationData: A newly created instance of RegistrationData initialized using
+        the provided model data.
         """
         return cls(
             **model.model_dump(exclude={"summary", "summary_concise", "next_steps"})
@@ -356,24 +366,52 @@ class CommentData:
 
 @strawberry.type
 class AssignmentData:
-    """Represents an assignment between two people."""
+    """
+    Represents an assignment between two people.
+
+    The related registrations are resolved on demand through the authorized
+    registration dataloader. An assignment repository therefore only ever
+    returns registration IDs, so a repository method that forgets its own
+    authorization check cannot embed and disclose nested registrations.
+    """
 
     id: str = None
-    parent: "RegistrationData"
-    child: "RegistrationData"
-    assigner: "RegistrationData"
     type: str = "default"
+    parent_id: strawberry.Private[str]
+    child_id: strawberry.Private[str]
+    assigner_id: strawberry.Private[str]
 
     @classmethod
     def from_model(cls, model: AssignmentModel) -> "AssignmentData":
-        """Create the GraphQL type from an AssignmentModel."""
+        """Create the GraphQL type from a flat AssignmentModel."""
         return cls(
             id=model.id,
             type=model.type,
-            parent=RegistrationData.from_model(model.parent),
-            child=RegistrationData.from_model(model.child),
-            assigner=RegistrationData.from_model(model.assigner),
+            parent_id=model.parent_id,
+            child_id=model.child_id,
+            assigner_id=model.assigner_id,
         )
+
+    @strawberry.field()
+    async def parent(
+        self, info: strawberry.Info, parent: strawberry.Parent["AssignmentData"]
+    ) -> RegistrationData | None:
+        """Resolve the parent registration, if the subject can read it."""
+        return await info.context.registration_loader.load(parent.parent_id)
+
+    @strawberry.field()
+    async def child(
+        self, info: strawberry.Info, parent: strawberry.Parent["AssignmentData"]
+    ) -> RegistrationData | None:
+        """Resolve the child registration, if the subject can read it."""
+        return await info.context.registration_loader.load(parent.child_id)
+
+    @strawberry.field()
+    async def assigner(
+        self, info: strawberry.Info, parent: strawberry.Parent["AssignmentData"]
+    ) -> RegistrationData | None:
+        """Resolve the assigner registration, if the subject can read it."""
+        return await info.context.registration_loader.load(parent.assigner_id)
 
 
 @strawberry.type

@@ -1,11 +1,10 @@
 import jwt
 from app.config import settings
-from app.db.models import User
+from app.db.models import Registration, User
 from app.exceptions import ForbiddenError, UnauthorizedError
 from app.services.auth.authorization import AuthorizationService, SqlExpression
 from app.shared.db import DBCore
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 
 class DataUtils(DBCore):
@@ -18,6 +17,16 @@ class DataUtils(DBCore):
     def __init__(self, token: str):
         super().__init__()
         self.token = token
+
+    async def require_auth(self):
+        """
+        Check if the authentication session is valid.
+        :raises UnauthorizedError: If authentication fails.
+        """
+
+        # Query the subject id and ignore output.
+        # This throws UnauthorizedError if the token is invalid.
+        await self.subject_id
 
     @property
     async def subject_id(self) -> str:
@@ -52,12 +61,12 @@ class DataUtils(DBCore):
         if not self._subject_role:
             async with self.session() as db_session:
                 stmt = (
-                    select(User)
-                    .options(selectinload(User.registration))
+                    select(User.proxy_role_id, Registration.role_id)
+                    .join(Registration, Registration.id == User.registration_id)
                     .where(User.id == await self.subject_id)
                 )
-                user = await db_session.scalar(stmt)
-                self._subject_role = user.proxy_role_id or user.registration.role_id
+                row = (await db_session.execute(stmt)).first()
+                self._subject_role = row.proxy_role_id or row.role_id
 
         return self._subject_role
 
@@ -70,12 +79,11 @@ class DataUtils(DBCore):
         if not self._subject_true_role:
             async with self.session() as db_session:
                 stmt = (
-                    select(User)
-                    .options(selectinload(User.registration))
+                    select(Registration.role_id)
+                    .join(User, User.registration_id == Registration.id)
                     .where(User.id == await self.subject_id)
                 )
-                user = await db_session.scalar(stmt)
-                self._subject_true_role = user.registration.role_id
+                self._subject_true_role = await db_session.scalar(stmt)
 
         return self._subject_true_role
 
