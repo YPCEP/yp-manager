@@ -116,8 +116,7 @@ const AssignmentList = ({ selectedId }: { selectedId?: string }) => {
     // Get all assigned registrations.
 
     const registrations = (await execQuery(ProgressRegistrationsDocument, {}))?.registrations as
-      | RegistrationData[]
-      | undefined;
+      RegistrationData[] | undefined;
     setRegistrations(registrations);
   };
 

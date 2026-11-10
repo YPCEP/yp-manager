@@ -21,8 +21,7 @@ const GroupCreator = () => {
     }
 
     const result = (await execMutation(CreateGroupDocument, { name: event.target.value }))?.group as
-      | Record<string, string>
-      | undefined;
+      Record<string, string> | undefined;
     if (!result) {
       return;
     }

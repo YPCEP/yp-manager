@@ -434,8 +434,7 @@ const ReportsDashboard = () => {
 
   const syncData = async () => {
     const newRegistrations = (await execQuery(ReportsRegistrationsQueryDocument, {}))?.registrations as
-      | RegistrationData[]
-      | undefined;
+      RegistrationData[] | undefined;
     setRegistrations(newRegistrations);
   };
 
