@@ -9,6 +9,11 @@ from app.services.ai.chat import (
     ChatMessage,
     ChatSummary,
 )
+from app.services.ai.chat_admin import (
+    AdminChatDetail,
+    AdminChatSummary,
+    AIChatAdminService,
+)
 from app.services.ai.hint import AIHint, AIHintService
 from app.services.ai.summaries import AISummaryService
 from app.services.ai.task import AITask, AITaskService
@@ -58,6 +63,34 @@ async def get_chat(
         token=token,
         chat_type=chat_type,
     ).get_chat(chat_id=chat_id)
+
+
+@router.get("/admin/chats")
+async def admin_list_chats(
+    request: Request,
+    token: TokenDep,
+    chat_type: str | None = None,
+    user_id: str | None = None,
+    search_term: str | None = None,
+    limit: int = 50,
+    start: int = 0,
+) -> list[AdminChatSummary]:
+    """List every user's AI chats. Requires the admin panel feature."""
+    return await AIChatAdminService(token).list_chats(
+        chat_type=chat_type,
+        user_id=user_id,
+        search_term=search_term,
+        limit=limit,
+        start=start,
+    )
+
+
+@router.get("/admin/chats/{chat_id}")
+async def admin_get_chat(
+    request: Request, token: TokenDep, chat_id: str
+) -> AdminChatDetail:
+    """Read one AI chat with full tool call debug data. Requires the admin panel feature."""
+    return await AIChatAdminService(token).get_chat(chat_id=chat_id)
 
 
 @router.get("/registrations/{registration_id}/summary")

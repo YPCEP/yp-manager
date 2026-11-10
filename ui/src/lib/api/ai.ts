@@ -38,6 +38,79 @@ interface AIToolReturnEvent {
 
 type AIEvent = AIToolCallEvent | AIToolReturnEvent;
 
+/**
+A single tool interaction in the admin debug view.
+Includes the fields the public chat hides, such as the tool call ID and outcome.
+ */
+interface AdminToolEvent {
+    event: "tool_call" | "tool_return";
+    tool_name: string;
+    tool_call_id?: string;
+    is_public: boolean;
+    tool_kind?: string;
+    args?: unknown;
+    content?: unknown;
+    outcome?: string;
+    timestamp?: string;
+    retry?: unknown;
+}
+
+/**
+A system prompt or instruction persisted in the message history.
+ */
+interface AdminSystemPrompt {
+    kind: "system-prompt" | "instruction";
+    content: string;
+    timestamp?: string;
+    dynamic_ref?: string;
+    context_id?: string;
+    scope?: string;
+    name?: string;
+    id?: string;
+    metadata?: unknown;
+}
+
+/**
+A single stored model message with full tool debug data.
+ */
+interface AdminChatMessage {
+    id: string;
+    role: "user" | "model" | "system";
+    kind: "request" | "response";
+    content: string;
+    context?: unknown;
+    system_prompts?: AdminSystemPrompt[];
+    tool_events?: AdminToolEvent[];
+    model_name?: string;
+    provider_name?: string;
+    finish_reason?: string;
+    usage?: Record<string, unknown>;
+    timestamp?: string;
+}
+
+/**
+A conversation row in the admin listing.
+ */
+interface AdminChatSummary {
+    id: string;
+    type: string;
+    created_date: string;
+    user_id: string;
+    user_name: string;
+    user_email?: string;
+    registration_id?: string;
+    preview: string;
+    message_count: number;
+    tool_call_count: number;
+}
+
+/**
+A full conversation with every message and tool interaction.
+ */
+interface AdminChatDetail extends AdminChatSummary {
+    messages: AdminChatMessage[];
+}
+
 interface ConciseSummary {
     status: string;
     role: string;
@@ -257,6 +330,38 @@ const getTask = async (task_id: string): Promise<AITask | null> => {
     }
 };
 
+const adminListChats = async (params?: {
+    type?: string;
+    userId?: string;
+    searchTerm?: string;
+    limit?: number;
+    start?: number;
+}): Promise<AdminChatSummary[]> => {
+    const query = new URLSearchParams();
+    if (params?.type) query.set("chat_type", params.type);
+    if (params?.userId) query.set("user_id", params.userId);
+    if (params?.searchTerm) query.set("search_term", params.searchTerm);
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.start !== undefined) query.set("start", String(params.start));
+    const suffix = query.size > 0 ? `?${query.toString()}` : "";
+
+    try {
+        return await apiRequest<AdminChatSummary[]>(`/ai/admin/chats${suffix}`);
+    } catch {
+        toast.error("Could not get AI conversations");
+        return [];
+    }
+};
+
+const adminGetChat = async (chatId: string): Promise<AdminChatDetail | undefined> => {
+    try {
+        return await apiRequest<AdminChatDetail>(`/ai/admin/chats/${chatId}`);
+    } catch {
+        toast.error("Could not get AI conversation");
+        return undefined;
+    }
+};
+
 const setTaskCompletion = async (taskId: string, completed: boolean): Promise<boolean> => {
     try {
         await apiRequest(`/ai/hints/tasks/${taskId}/complete`, {
@@ -271,6 +376,8 @@ const setTaskCompletion = async (taskId: string, completed: boolean): Promise<bo
 };
 
 export {
+    adminGetChat,
+    adminListChats,
     getChat,
     getNextSteps,
     getRegistrationHints,
@@ -282,6 +389,11 @@ export {
     streamChat
 };
 export type {
+    AdminChatDetail,
+    AdminChatMessage,
+    AdminChatSummary,
+    AdminSystemPrompt,
+    AdminToolEvent,
     AIChat,
     AIContext,
     AIEvent,
