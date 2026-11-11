@@ -2,7 +2,7 @@ from datetime import datetime
 
 from app.db.models.base import Base
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -28,6 +28,7 @@ class File(Base):
         DateTime(timezone=True), nullable=True
     )
     embeddings: Mapped[list] = mapped_column(Vector(), nullable=True)
+    contents: Mapped[str] = mapped_column(Text, nullable=True)
 
     registration: Mapped["Registration"] = relationship(
         "Registration", back_populates="files"
