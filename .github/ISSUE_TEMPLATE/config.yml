@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://docs.ypcep.org
+    about: Read the user and developer documentation before opening an issue.
+  - name: Security vulnerability
+    url: https://github.com/YPCEP/yp-manager/security
+    about: Report security concerns privately. Do not open a public issue.
