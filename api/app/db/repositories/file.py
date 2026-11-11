@@ -45,6 +45,7 @@ class FileModelPublic(DataModel):
 
 class FileModel(FileModelPublic):
     embeddings: list[float] | None
+    contents: str | None
 
 
 class FileQueryModel(QueryModel):
@@ -53,6 +54,8 @@ class FileQueryModel(QueryModel):
     embeddings: list[float] | None = None
     only_with_embeddings: bool = False
     only_without_embeddings: bool = False
+    only_with_contents: bool = False
+    only_without_contents: bool = False
 
 
 class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File]):
@@ -170,6 +173,12 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
 
         if query.only_without_embeddings:
             stmt = stmt.where(File.embeddings.is_(None))
+
+        if query.only_with_contents:
+            stmt = stmt.where(File.contents.is_not(None))
+
+        if query.only_without_contents:
+            stmt = stmt.where(File.contents.is_(None))
 
         if query.embeddings:
             stmt = stmt.order_by(File.embeddings.cosine_distance(query.embeddings))

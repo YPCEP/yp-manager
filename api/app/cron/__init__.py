@@ -1,4 +1,5 @@
 from app.cron.email_ingest import email_ingest
+from app.cron.file_contents import file_contents
 from app.cron.file_embed import file_embed
 from app.cron.file_purge import purge_files
 from app.cron.pending_registration_reminder import pending_registration_reminder

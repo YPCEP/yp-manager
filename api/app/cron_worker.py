@@ -74,6 +74,14 @@ async def main():
         **job_defaults,
     )
 
+    scheduler.add_job(
+        cron.file_contents,
+        trigger=IntervalTrigger(minutes=1),
+        id="file_contents",
+        name="File Contents Job",
+        **job_defaults,
+    )
+
     scheduler.start()
 
     logger.debug("Cron running.")
