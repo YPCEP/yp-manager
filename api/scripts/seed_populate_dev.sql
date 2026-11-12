@@ -23,12 +23,12 @@ INSERT INTO registration (id, role_id, status, data) VALUES
 ('dev_mentor_4_reg', 'mentor', 'active', '{"First Name": "Nina", "Last Name": "Mentor4", "Industry": "Education, Training, and Library", "Region": "South America", "RegisterAs": "mentor", "Email": "mentor4@dev.ypcep.org", "Phone": "444-555-6666", "Gender": "Female", "BirthYear": "1972", "City": "Santiago", "StateOrProvince": "RM", "Country": "CL", "Languages": "English, Spanish", "WorkSituation": "Employed Full-time", "Employment": "High School", "YearsEmployed": "18"}'),
 ('dev_mentor_5_reg', 'mentor', 'active', '{"First Name": "Oscar", "Last Name": "Mentor5", "Industry": "Arts and Design", "Region": "North America", "RegisterAs": "mentor", "Email": "mentor5@dev.ypcep.org", "Phone": "555-666-7777", "Gender": "Male", "BirthYear": "1992", "City": "Vancouver", "StateOrProvince": "BC", "Country": "CA", "Languages": "English", "WorkSituation": "Employed Part-time", "Employment": "Art Gallery", "YearsEmployed": "3"}'),
 
--- CoachMentors
-('dev_coachmentor_1_reg', 'coachmentor', 'active', '{"First Name": "Paul", "Last Name": "CM1", "Industry": "Computer and Information Technology", "Region": "North America", "RegisterAs": "coachmentor", "Email": "cm1@dev.ypcep.org", "Phone": "666-777-8888", "Gender": "Male", "BirthYear": "1979", "City": "Austin", "StateOrProvince": "TX", "Country": "US", "Languages": "English", "WorkSituation": "Employed Full-time", "Employment": "Startup LLC", "YearsEmployed": "15"}'),
-('dev_coachmentor_2_reg', 'coachmentor', 'active', '{"First Name": "Quinn", "Last Name": "CM2", "Industry": "Business and Financial", "Region": "Europe", "RegisterAs": "coachmentor", "Email": "cm2@dev.ypcep.org", "Phone": "777-888-9999", "Gender": "Other", "BirthYear": "1983", "City": "Zurich", "StateOrProvince": "ZH", "Country": "CH", "Languages": "English, German", "WorkSituation": "Employed Full-time", "Employment": "Wealth Management", "YearsEmployed": "11"}'),
-('dev_coachmentor_3_reg', 'coachmentor', 'active', '{"First Name": "Rachel", "Last Name": "CM3", "Industry": "Healthcare", "Region": "Asia", "RegisterAs": "coachmentor", "Email": "cm3@dev.ypcep.org", "Phone": "888-999-0000", "Gender": "Female", "BirthYear": "1981", "City": "Mumbai", "StateOrProvince": "MH", "Country": "IN", "Languages": "English, Hindi", "WorkSituation": "Employed Full-time", "Employment": "Medical Center", "YearsEmployed": "10"}'),
-('dev_coachmentor_4_reg', 'coachmentor', 'active', '{"First Name": "Steve", "Last Name": "CM4", "Industry": "Education, Training, and Library", "Region": "South America", "RegisterAs": "coachmentor", "Email": "cm4@dev.ypcep.org", "Phone": "999-000-1111", "Gender": "Male", "BirthYear": "1974", "City": "Lima", "StateOrProvince": "LMA", "Country": "PE", "Languages": "English, Spanish", "WorkSituation": "Employed Full-time", "Employment": "Private College", "YearsEmployed": "16"}'),
-('dev_coachmentor_5_reg', 'coachmentor', 'active', '{"First Name": "Tina", "Last Name": "CM5", "Industry": "Arts and Design", "Region": "North America", "RegisterAs": "coachmentor", "Email": "cm5@dev.ypcep.org", "Phone": "000-111-2222", "Gender": "Female", "BirthYear": "1989", "City": "Chicago", "StateOrProvince": "IL", "Country": "US", "Languages": "English", "WorkSituation": "Self Employed", "Employment": "Freelance", "YearsEmployed": "7"}'),
+-- Coaches and Mentors
+('dev_coach_mentor_1_reg', 'coach', 'active', '{"First Name": "Paul", "Last Name": "CM1", "Industry": "Computer and Information Technology", "Region": "North America", "RegisterAs": "coach", "Email": "cm1@dev.ypcep.org", "Phone": "666-777-8888", "Gender": "Male", "BirthYear": "1979", "City": "Austin", "StateOrProvince": "TX", "Country": "US", "Languages": "English", "WorkSituation": "Employed Full-time", "Employment": "Startup LLC", "YearsEmployed": "15"}'),
+('dev_coach_mentor_2_reg', 'coach', 'active', '{"First Name": "Quinn", "Last Name": "CM2", "Industry": "Business and Financial", "Region": "Europe", "RegisterAs": "coach", "Email": "cm2@dev.ypcep.org", "Phone": "777-888-9999", "Gender": "Other", "BirthYear": "1983", "City": "Zurich", "StateOrProvince": "ZH", "Country": "CH", "Languages": "English, German", "WorkSituation": "Employed Full-time", "Employment": "Wealth Management", "YearsEmployed": "11"}'),
+('dev_coach_mentor_3_reg', 'coach', 'active', '{"First Name": "Rachel", "Last Name": "CM3", "Industry": "Healthcare", "Region": "Asia", "RegisterAs": "coach", "Email": "cm3@dev.ypcep.org", "Phone": "888-999-0000", "Gender": "Female", "BirthYear": "1981", "City": "Mumbai", "StateOrProvince": "MH", "Country": "IN", "Languages": "English, Hindi", "WorkSituation": "Employed Full-time", "Employment": "Medical Center", "YearsEmployed": "10"}'),
+('dev_coach_mentor_4_reg', 'coach', 'active', '{"First Name": "Steve", "Last Name": "CM4", "Industry": "Education, Training, and Library", "Region": "South America", "RegisterAs": "coach", "Email": "cm4@dev.ypcep.org", "Phone": "999-000-1111", "Gender": "Male", "BirthYear": "1974", "City": "Lima", "StateOrProvince": "LMA", "Country": "PE", "Languages": "English, Spanish", "WorkSituation": "Employed Full-time", "Employment": "Private College", "YearsEmployed": "16"}'),
+('dev_coach_mentor_5_reg', 'coach', 'active', '{"First Name": "Tina", "Last Name": "CM5", "Industry": "Arts and Design", "Region": "North America", "RegisterAs": "coach", "Email": "cm5@dev.ypcep.org", "Phone": "000-111-2222", "Gender": "Female", "BirthYear": "1989", "City": "Chicago", "StateOrProvince": "IL", "Country": "US", "Languages": "English", "WorkSituation": "Self Employed", "Employment": "Freelance", "YearsEmployed": "7"}'),
 
 -- Program Leaders
 ('dev_pl_1_reg', 'programleader', 'active', '{"First Name": "Ursula", "Last Name": "Leader1", "Email": "pl1@dev.ypcep.org"}'),
@@ -58,11 +58,11 @@ INSERT INTO "user" (id, email, first_name, last_name, registration_id) VALUES
 ('dev_mentor_4', 'mentor4@dev.ypcep.org', 'Nina', 'Mentor4', 'dev_mentor_4_reg'),
 ('dev_mentor_5', 'mentor5@dev.ypcep.org', 'Oscar', 'Mentor5', 'dev_mentor_5_reg'),
 
-('dev_coachmentor_1', 'cm1@dev.ypcep.org', 'Paul', 'CM1', 'dev_coachmentor_1_reg'),
-('dev_coachmentor_2', 'cm2@dev.ypcep.org', 'Quinn', 'CM2', 'dev_coachmentor_2_reg'),
-('dev_coachmentor_3', 'cm3@dev.ypcep.org', 'Rachel', 'CM3', 'dev_coachmentor_3_reg'),
-('dev_coachmentor_4', 'cm4@dev.ypcep.org', 'Steve', 'CM4', 'dev_coachmentor_4_reg'),
-('dev_coachmentor_5', 'cm5@dev.ypcep.org', 'Tina', 'CM5', 'dev_coachmentor_5_reg'),
+('dev_coach_mentor_1', 'cm1@dev.ypcep.org', 'Paul', 'CM1', 'dev_coach_mentor_1_reg'),
+('dev_coach_mentor_2', 'cm2@dev.ypcep.org', 'Quinn', 'CM2', 'dev_coach_mentor_2_reg'),
+('dev_coach_mentor_3', 'cm3@dev.ypcep.org', 'Rachel', 'CM3', 'dev_coach_mentor_3_reg'),
+('dev_coach_mentor_4', 'cm4@dev.ypcep.org', 'Steve', 'CM4', 'dev_coach_mentor_4_reg'),
+('dev_coach_mentor_5', 'cm5@dev.ypcep.org', 'Tina', 'CM5', 'dev_coach_mentor_5_reg'),
 
 ('dev_pl_1', 'pl1@dev.ypcep.org', 'Ursula', 'Leader1', 'dev_pl_1_reg'),
 ('dev_pl_2', 'pl2@dev.ypcep.org', 'Victor', 'Leader2', 'dev_pl_2_reg'),
@@ -99,7 +99,7 @@ INSERT INTO groupmemberlink (id, group_id, member_id) VALUES
 ('dev_gml_4', 'dev_group_1', 'dev_coach_2_reg'),
 ('dev_gml_5', 'dev_group_1', 'dev_mentor_1_reg'),
 ('dev_gml_6', 'dev_group_1', 'dev_mentor_2_reg'),
-('dev_gml_7', 'dev_group_1', 'dev_coachmentor_1_reg'),
+('dev_gml_7', 'dev_group_1', 'dev_coach_mentor_1_reg'),
 
 -- Group 2
 ('dev_gml_8', 'dev_group_2', 'dev_yp_3_reg'),
@@ -107,34 +107,34 @@ INSERT INTO groupmemberlink (id, group_id, member_id) VALUES
 ('dev_gml_10', 'dev_group_2', 'dev_coach_3_reg'),
 ('dev_gml_11', 'dev_group_2', 'dev_mentor_3_reg'),
 ('dev_gml_12', 'dev_group_2', 'dev_mentor_4_reg'),
-('dev_gml_13', 'dev_group_2', 'dev_coachmentor_2_reg'),
-('dev_gml_14', 'dev_group_2', 'dev_coachmentor_3_reg'),
+('dev_gml_13', 'dev_group_2', 'dev_coach_mentor_2_reg'),
+('dev_gml_14', 'dev_group_2', 'dev_coach_mentor_3_reg'),
 
 -- Group 3
 ('dev_gml_15', 'dev_group_3', 'dev_yp_5_reg'),
 ('dev_gml_16', 'dev_group_3', 'dev_coach_4_reg'),
 ('dev_gml_17', 'dev_group_3', 'dev_coach_5_reg'),
 ('dev_gml_18', 'dev_group_3', 'dev_mentor_5_reg'),
-('dev_gml_19', 'dev_group_3', 'dev_coachmentor_4_reg'),
-('dev_gml_20', 'dev_group_3', 'dev_coachmentor_5_reg');
+('dev_gml_19', 'dev_group_3', 'dev_coach_mentor_4_reg'),
+('dev_gml_20', 'dev_group_3', 'dev_coach_mentor_5_reg');
 
 -- Insert Assignments
 INSERT INTO assignment (id, assigner_id, parent_id, child_id) VALUES
 -- YP 1 -> Coach 1, Mentor 1
 ('dev_assign_1', 'dev_pl_1_reg', 'dev_coach_1_reg', 'dev_yp_1_reg'),
 ('dev_assign_2', 'dev_pl_1_reg', 'dev_mentor_1_reg', 'dev_yp_1_reg'),
--- YP 2 -> Coach 2, CoachMentor 1
+-- YP 2 -> Coach 2, Coach and Mentor 1
 ('dev_assign_3', 'dev_pl_1_reg', 'dev_coach_2_reg', 'dev_yp_2_reg'),
-('dev_assign_4', 'dev_pl_1_reg', 'dev_coachmentor_1_reg', 'dev_yp_2_reg'),
+('dev_assign_4', 'dev_pl_1_reg', 'dev_coach_mentor_1_reg', 'dev_yp_2_reg'),
 -- YP 3 -> Coach 3, Mentor 3
 ('dev_assign_5', 'dev_pl_1_reg', 'dev_coach_3_reg', 'dev_yp_3_reg'),
 ('dev_assign_6', 'dev_pl_1_reg', 'dev_mentor_3_reg', 'dev_yp_3_reg'),
--- YP 4 -> Mentor 4, CoachMentor 2
+-- YP 4 -> Mentor 4, Coach and Mentor 2
 ('dev_assign_7', 'dev_pl_1_reg', 'dev_mentor_4_reg', 'dev_yp_4_reg'),
-('dev_assign_8', 'dev_pl_1_reg', 'dev_coachmentor_2_reg', 'dev_yp_4_reg'),
--- YP 5 -> Coach 5, CoachMentor 5
+('dev_assign_8', 'dev_pl_1_reg', 'dev_coach_mentor_2_reg', 'dev_yp_4_reg'),
+-- YP 5 -> Coach 5, Coach and Mentor 5
 ('dev_assign_9', 'dev_pl_2_reg', 'dev_coach_5_reg', 'dev_yp_5_reg'),
-('dev_assign_10', 'dev_pl_2_reg', 'dev_coachmentor_5_reg', 'dev_yp_5_reg');
+('dev_assign_10', 'dev_pl_2_reg', 'dev_coach_mentor_5_reg', 'dev_yp_5_reg');
 
 -- Insert Activity Types
 INSERT INTO activitytype (id, name, category, description, fields, required_role_ids) VALUES
@@ -148,4 +148,4 @@ INSERT INTO activity (id, activity_type_id, assigned_to_id, assigned_by_id, data
 ('dev_act_2', 'at_resume_review', 'dev_yp_1_reg', 'dev_mentor_1_reg', '{"Strengths": "Good layout, clear education section", "Areas for Improvement": "Add more metrics to experience", "General Comments": "Solid start, just needs polish"}'),
 ('dev_act_3', 'at_goal_setting', 'dev_yp_2_reg', 'dev_coach_2_reg', '{"Short Term Goals": "Network with 5 professionals", "Long Term Goals": "Transition into finance sector", "Action Items": "Attend networking event on Friday"}'),
 ('dev_act_4', 'at_mock_interview', 'dev_yp_3_reg', 'dev_mentor_3_reg', '{"Technical Skills": "Very strong answers on system design", "Communication": "Clear but a bit nervous", "Overall Score": "8/10"}'),
-('dev_act_5', 'at_resume_review', 'dev_yp_4_reg', 'dev_coachmentor_2_reg', '{"Strengths": "Strong objective statement", "Areas for Improvement": "Formatting is inconsistent", "General Comments": "Please review the template I sent you"}');
+('dev_act_5', 'at_resume_review', 'dev_yp_4_reg', 'dev_coach_mentor_2_reg', '{"Strengths": "Strong objective statement", "Areas for Improvement": "Formatting is inconsistent", "General Comments": "Please review the template I sent you"}');

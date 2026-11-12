@@ -357,7 +357,7 @@ class CoachRegistrationData(BaseModel):
     Phone: str | None = None
     Gender: Literal["Male", "Female", "Other"]
     BirthYear: str = Field(alias="Birth Year")
-    RegisterAs: Literal["coach", "mentor", "coachmentor"] = Field(alias="Register As")
+    RegisterAs: Literal["coach", "mentor"] = Field(alias="Register As")
     City: str
     StateOrProvince: str = Field(alias="State Or Province")
     Country: Literal[*countries]

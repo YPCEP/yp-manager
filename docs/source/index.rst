@@ -34,11 +34,11 @@ There are currently several roles in the program:
 * Program Leader
 * Regional Specialist
 * Regional Facilitator
-* Coach
+* Coach and Mentor
 * Mentor
 * Young Professional
 
-Some roles cover multiple responsibilities, such as the combined "Coach and Mentor" role.
+The "Coach and Mentor" role covers the combined responsibilities of coaching and mentoring.
 Leaders will contact you if they believe that you would be a good fit to work with a particular Young Professional.
 
 Planned or Requested Features

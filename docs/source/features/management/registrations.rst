@@ -3,7 +3,6 @@ Registration List and Details
 
 Roles that can access this feature:
 
-* Coach
 * Coach and Mentor
 * Regional Specialist
 * Regional Facilitator

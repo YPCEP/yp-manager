@@ -598,9 +598,8 @@ const coachFormData: FormDef = {
                             required: true,
                             options: [
                                 { key: "", label: "Select a Role" },
-                                { key: "coach", label: "A Volunteer Coach Only" },
-                                { key: "mentor", label: "A Mentor Only" },
-                                { key: "coachmentor", label: "A Volunteer Coach and Mentor" }
+                                { key: "coach", label: "A Volunteer Coach and Mentor" },
+                                { key: "mentor", label: "A Mentor Only" }
                             ],
                             defaultOption: ""
                         }
