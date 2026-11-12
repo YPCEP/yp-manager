@@ -91,7 +91,7 @@ test.describe("submit registration forms", () => {
 
             const row = getTableRow(page, email);
             await expect(row).toBeVisible();
-            await expect(row.getByTestId("cell-Role")).toHaveText("Coach");
+            await expect(row.getByTestId("cell-Role")).toHaveText("Coach and Mentor");
 
             const reviewBtn = row.getByTestId("cell-Action").getByRole("button", { name: "Review", exact: true });
             await expect(reviewBtn).toBeVisible();

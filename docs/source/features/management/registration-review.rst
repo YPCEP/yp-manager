@@ -39,7 +39,7 @@ Pressing "Approve" will add the registration to the main :ref:`Registration List
 Pressing "Reject" will remove the registration from the pending list, and it will no longer be visible in the application for anyone.
 
 .. note::
-   If the registrant is for a Coach, the "Email" field will determine the email that person will need to access the application.
+   If the registrant is for a Coach and Mentor, the "Email" field will determine the email that person will need to access the application.
 
 .. warning::
    Approving a registration will immediately grant the registrant access to the application. **Carefully** review their details.

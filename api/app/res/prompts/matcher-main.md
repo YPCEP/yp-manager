@@ -97,7 +97,6 @@ Note: You do not have the ability to actually create the assignment in the datab
 For your reference, the following role IDs are available. These are case sensitive, and can be used in `list_registrations`.
 - mentor
 - coach
-- coachmentor
 - youngprofessional
 - regionfacilitator
 - programleader

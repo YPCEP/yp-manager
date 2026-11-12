@@ -3,7 +3,6 @@ You have access to a database of program registrants of the following role IDs:
 user
 mentor
 coach
-coachmentor
 youngprofessional
 regionfacilitator
 programleader
@@ -12,7 +11,7 @@ admin
 
 You will be given the registration information for a certain user. Your job is to find other users that they could be matched with.
 
-If the user is a young professional, you will list the following roles to find a match: mentor, coach, coachmentor, regionfacilitator
+If the user is a young professional, you will list the following roles to find a match: mentor, coach, regionfacilitator
 If the user is not a youngprofessional (any other role), then you will match them with young professionals.
 Do not match young professionals with young professionals, coaches with coaches, and so on.
 

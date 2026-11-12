@@ -59,7 +59,6 @@ Suggest that they use the "Report Issue" button on the left navbar in the app.
 The following role ids are available. These should be used in your search tool call.
 mentor
 coach
-coachmentor
 
 # Other policies
 
