@@ -30,6 +30,7 @@ export interface BuiltTable<TRow = UserTableRow> {
 /**
 Renders the assignment links for one registration row. Assignments where the row's
 registration is the parent link to the children, and the others link to the parents.
+Supervisor assignments are labeled as oversight instead of a coaching match.
  */
 const AssignmentsCell = ({
   registrationId,
@@ -46,6 +47,32 @@ const AssignmentsCell = ({
       // Skip assignments whose other side the current user cannot read.
       if (!person) {
         return null;
+      }
+
+      // Supervisor assignments indicate oversight, not a coaching match, so label them differently.
+      if (assignment.type == "supervisor" && assignment.parent) {
+        const supervisor = assignment.parent;
+
+        return (
+          <Button
+            asChild
+            key={assignment.id}
+            variant="secondary"
+            size="fill"
+            className="p-2 max-w-48 overflow-hidden text-center"
+            data-testid="supervisor-assignment"
+          >
+            <Link href={`/manage/registrations/view/${person.id}`}>
+              <VStack
+                height="fit-content"
+                gap={0}
+              >
+                <span className="text-xs">{isParent ? "Supervising Onboarding" : "Onboarding Supervisor"}</span>
+                <span className="text-sm font-medium">{getFullName(isParent ? person : supervisor)}</span>
+              </VStack>
+            </Link>
+          </Button>
+        );
       }
 
       return (

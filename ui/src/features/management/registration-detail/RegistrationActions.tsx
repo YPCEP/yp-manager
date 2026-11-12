@@ -86,8 +86,6 @@ const RegistrationActions = ({
   const supervisors = registrationData.assignments.filter((a) => a.type == "supervisor");
   const isSupervised = supervisors.find((a) => a.parent?.id == self?.registration.id);
 
-  const defaultAssignments = registrationData.assignments.filter((assignment) => assignment.type == "default");
-
   const syncData = async () => {
     if (self?.role.features.includes("allgroups")) {
       const newGroups = (await execQuery(ReviewGroupsQueryDocument))?.groups as GroupData[] | undefined;
@@ -673,10 +671,12 @@ const RegistrationActions = ({
                 height="100%"
                 scrollY
               >
-                {defaultAssignments.map((assignment: AssignmentData) => {
+                {registrationData.assignments.map((assignment: AssignmentData) => {
+                  const isSupervisor = assignment.type == "supervisor";
+
                   // If registrant is the parent, get their children (and vice versa)
-                  const assignedPerson =
-                    assignment.parent?.id == registrationData.id ? assignment.child : assignment.parent;
+                  const isSelfParent = assignment.parent?.id == registrationData.id;
+                  const assignedPerson = isSelfParent ? assignment.child : assignment.parent;
                   if (!assignedPerson) {
                     return null;
                   }
@@ -690,7 +690,7 @@ const RegistrationActions = ({
                       <HStack grow>
                         <Button
                           asChild
-                          variant="outline"
+                          variant={isSupervisor ? "secondary" : "outline"}
                           size="fill"
                         >
                           <Link href={`/manage/registrations/view/${assignedPerson.id}`}>
@@ -698,7 +698,13 @@ const RegistrationActions = ({
                               gap={4}
                               className="text-center"
                             >
-                              <span className="text-xs">{assignedPerson.role?.name}</span>
+                              <span className="text-xs">
+                                {isSupervisor
+                                  ? isSelfParent
+                                    ? "Supervising Onboarding"
+                                    : "Onboarding Supervisor"
+                                  : assignedPerson.role?.name}
+                              </span>
                               <span className="text-lg text-wrap text-center">{getFullName(assignedPerson)}</span>
                             </VStack>
                           </Link>
@@ -724,7 +730,7 @@ const RegistrationActions = ({
                     </HStack>
                   );
                 })}
-                {defaultAssignments?.length == 0 && (
+                {registrationData.assignments?.length == 0 && (
                   <span className="text-center text-sm">
                     {getFirstName(registrationData)} isn't assigned to anybody.
                   </span>
