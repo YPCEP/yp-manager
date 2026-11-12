@@ -129,5 +129,37 @@ test.describe("yp management flow", () => {
             await expect(reloadedRow).toContainText(newValue);
             await expect(reloadedRow).not.toContainText(oldValue);
         });
+
+        await test.step("Warn before discarding unsaved edits", async () => {
+            const firstNameRow = getFieldRow(page, "First Name");
+            const lastNameRow = getFieldRow(page, "Last Name");
+            const dialog = page.getByTestId("confirm-dialog");
+
+            // Start editing First Name and leave the change unsaved.
+            await firstNameRow.getByTestId("kv-field-edit-button").click();
+            const firstNameInput = firstNameRow.getByTestId("kv-field-input");
+            await expect(firstNameInput).toBeVisible();
+
+            const unsavedValue = `Unsaved-${makeUid()}`;
+            await firstNameInput.fill(unsavedValue);
+
+            // Editing another field should prompt instead of silently discarding the edit.
+            await lastNameRow.getByTestId("kv-field-edit-button").click();
+            await expect(dialog).toBeVisible();
+
+            // Keeping editing preserves the in-progress value.
+            await dialog.getByRole("button", { name: "Keep editing" }).click();
+            await expect(dialog).toBeHidden();
+            await expect(firstNameInput).toBeVisible();
+            await expect(firstNameInput).toHaveValue(unsavedValue);
+
+            // Discarding switches to the other field and drops the edit.
+            await lastNameRow.getByTestId("kv-field-edit-button").click();
+            await expect(dialog).toBeVisible();
+            await confirmDialog(page);
+
+            await expect(lastNameRow.getByTestId("kv-field-input")).toBeVisible();
+            await expect(firstNameRow.getByTestId("kv-field-input")).toBeHidden();
+        });
     });
 });

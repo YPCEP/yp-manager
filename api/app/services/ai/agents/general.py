@@ -4,6 +4,7 @@ from app.services.ai.agents.matcher import (
     industry_search,
     keyword_search,
 )
+from app.services.ai.agents.tool_errors import tool_error_hooks
 from app.services.ai.prompts import get_prompt
 from app.services.ai.tools import (
     get_registration,
@@ -22,6 +23,7 @@ from pydantic_ai import Agent
 async def general_agent() -> Agent:
     agent = Agent(
         model=get_ai_core().model,
+        capabilities=[tool_error_hooks()],
         system_prompt=await get_prompt(
             [
                 "program-description",
