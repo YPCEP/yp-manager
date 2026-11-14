@@ -130,6 +130,8 @@ const buildData = (
     return row;
   });
 
+  const capitalizeFirstLetter = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
   const columns: ColumnDef<UserTableRow>[] = [
     ...Array.from(dataKeys).map((key) => ({
       accessorKey: key,
@@ -151,11 +153,13 @@ const buildData = (
     {
       accessorKey: "Status",
       header: "Status",
+      accessorFn: (row) => capitalizeFirstLetter(row.registration.status),
+      meta: { plainCell: false },
       cell: ({ row }) => {
         const status = row.original.registration.status || "Unknown";
-        const statusTitleCase = status ? status.charAt(0).toUpperCase() + status.slice(1) : "Unknown";
+        const statusCapitalized = capitalizeFirstLetter(status);
         const statusVariant = status == "active" ? "success" : status == "underway" ? "warning" : "outline";
-        return <Badge variant={statusVariant}>{statusTitleCase}</Badge>;
+        return <Badge variant={statusVariant}>{statusCapitalized}</Badge>;
       }
     },
     {
