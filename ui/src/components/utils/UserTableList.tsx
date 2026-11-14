@@ -24,8 +24,8 @@ export interface UserTableRow {
 }
 
 // Table state key used when filter and column settings are shared across roles.
-const SHARED_TABLE_ID = "registrationTableShared";
-const SYNC_TABLE_KEY = "syncTableAcrossRoles";
+export const SHARED_TABLE_ID = "registrationTableShared";
+export const SYNC_TABLE_KEY = "syncTableAcrossRoles";
 
 export interface BuiltTable<TRow = UserTableRow> {
   columns: ColumnDef<TRow>[];

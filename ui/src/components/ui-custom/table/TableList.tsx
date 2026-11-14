@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SYNC_TABLE_KEY } from "@/components/utils/UserTableList";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ScrollMemoryContext } from "@/lib/providers/ScrollMemoryProvider";
 import { storageGet, storageSet, tableStateKey } from "@/lib/storage";
@@ -770,7 +771,11 @@ const TableList = <TData, TValue>({
     }
     scrollSaveTimeoutRef.current = window.setTimeout(() => {
       if (scrollRef.current) {
-        tableScrollContext.setScrollHeight(id, scrollRef.current.scrollTop);
+        const syncTableAcrossRoles = storageGet(SYNC_TABLE_KEY);
+        const scrollId = syncTableAcrossRoles ? "shared" : id;
+
+        tableScrollContext.setScrollTop(id, scrollRef.current.scrollTop);
+        tableScrollContext.setScrollLeft(scrollId, scrollRef.current.scrollLeft);
       }
     }, 150);
   };
@@ -872,7 +877,11 @@ const TableList = <TData, TValue>({
     if (!scrollRef.current) {
       return;
     }
-    scrollRef.current.scrollTop = tableScrollContext.getScrollHeight(id);
+    const syncTableAcrossRoles = storageGet(SYNC_TABLE_KEY);
+    const scrollId = syncTableAcrossRoles ? "shared" : id;
+
+    scrollRef.current.scrollTop = tableScrollContext.getScrollTop(id);
+    scrollRef.current.scrollLeft = tableScrollContext.getScrollLeft(scrollId);
   }, [scrollRef.current, data]);
 
   // Save state to localstorage.
