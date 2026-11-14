@@ -6,11 +6,13 @@ from app.db.repositories.kb import KBContentQueryModel, KnowledgeBaseRepository
 from app.db.repositories.preferences import PreferencesRepository
 from app.db.repositories.registration import RegistrationRepository
 from app.db.repositories.task import TaskModel
+from app.exceptions import AppException
 from app.gql.contexts import DataLoaderContext
 from app.gql.schemas import schema
 from app.services.ai.task import AITaskService
 from app.services.files import FilesService
 from app.shared.ai import get_ai_core
+from starlette.exceptions import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,11 @@ async def _gql_query(ctx, query: str, variables: dict | None = None):
         query, variable_values=variables, context_value=gql_context
     )
     if result.errors:
+        # Preserve HTTP and domain errors so tool error handling can report them.
+        for error in result.errors:
+            original = getattr(error, "original_error", None)
+            if isinstance(original, (HTTPException, AppException)):
+                raise original
         raise ValueError(result.errors)
     return result
 

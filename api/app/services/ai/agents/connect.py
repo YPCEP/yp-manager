@@ -4,6 +4,7 @@ from app.db.repositories.connection import ConnectionRepository
 from app.db.repositories.registration import RegistrationRepository
 from app.exceptions import NotFoundError
 from app.services.ai import tools
+from app.services.ai.agents.tool_errors import tool_error_hooks
 from app.services.ai.prompts import get_prompt
 from app.shared.ai import get_ai_core
 from pydantic import BaseModel, Field
@@ -99,6 +100,7 @@ async def connect_agent() -> Agent:
     agent = Agent(
         model=get_ai_core().model,
         output_type=str,
+        capabilities=[tool_error_hooks()],
         system_prompt=await get_prompt(["program-description", "connect-main"]),
     )
     agent.tool(_candidate_search)
