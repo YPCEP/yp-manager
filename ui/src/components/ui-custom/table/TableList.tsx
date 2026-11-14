@@ -819,6 +819,11 @@ const TableList = <TData, TValue>({
   const isMobile = useIsMobile();
   const tableScrollContext = useContext(ScrollMemoryContext);
 
+  // Track which table id has had its stored state applied. Defaults and saves are skipped until
+  // then, so mounting cannot overwrite the stored state with the default one.
+  const [loadedStateId, setLoadedStateId] = useState<string | undefined>();
+  const isStateLoaded = loadedStateId === id;
+
   // Ref to the table scroll element. We use this to set the table height from memory on load.
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -907,11 +912,27 @@ const TableList = <TData, TValue>({
   // TODO: Make cleaner.
   table.resetSearchTerm = onReset;
 
+  // Load stored state before applying defaults or saving, so restored visibility is not reset.
+  useEffect(() => {
+    const newState = storageGet<TableState>(tableStateKey(id));
+    if (newState) {
+      table.setState(newState);
+    } else {
+      table.reset();
+    }
+
+    setLoadedStateId(id);
+  }, [id]);
+
   // Initialize the column visibility (and ordering) from the defaults when the table has no state,
   // and fill in columns missing from a restored state. Missing columns otherwise default to visible,
   // which leaks non-default columns when state is shared across roles with different column sets.
   // Use useEffect to prevent state updates that cause infinite loops.
   useEffect(() => {
+    if (!isStateLoaded) {
+      return;
+    }
+
     if (!defaultCols || !defaultVisibleColumns || Object.keys(defaultVisibleColumns).length === 0) {
       return;
     }
@@ -927,17 +948,7 @@ const TableList = <TData, TValue>({
     if (Object.keys(defaultVisibleColumns).some((key) => !(key in currentVisibility))) {
       table.setColumnVisibility({ ...defaultVisibleColumns, ...currentVisibility });
     }
-  }, [defaultVisibleColumns, defaultCols, table]);
-
-  // Load stored state, if available.
-  useEffect(() => {
-    const newState = storageGet<TableState>(tableStateKey(id));
-    if (newState) {
-      table.setState(newState);
-    } else {
-      table.reset();
-    }
-  }, [id]);
+  }, [isStateLoaded, defaultVisibleColumns, defaultCols, table]);
 
   // Load scroll state.
   useEffect(() => {
@@ -951,10 +962,14 @@ const TableList = <TData, TValue>({
     scrollRef.current.scrollLeft = tableScrollContext.getScrollLeft(scrollId);
   }, [scrollRef.current, data]);
 
-  // Save state to localstorage.
+  // Save state to localstorage once the stored state has been applied.
   useEffect(() => {
+    if (!isStateLoaded) {
+      return;
+    }
+
     storageSet(tableStateKey(id), table.getState());
-  }, [table.getState()]);
+  }, [isStateLoaded, id, table.getState()]);
 
   return (
     <div
@@ -968,7 +983,7 @@ const TableList = <TData, TValue>({
         onScroll={updateHeight}
       >
         <Skeleton
-          deps={[columns, data]}
+          deps={[columns, data, isStateLoaded]}
           width="100%"
           height={300}
           loadChildren={false}
