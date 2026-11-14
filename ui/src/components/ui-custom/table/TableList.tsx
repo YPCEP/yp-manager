@@ -160,6 +160,7 @@ const TableListSettings = <TData,>({
   const handleReset = () => {
     setResetConfirmOpen(false);
     table.reset();
+    table.resetSearchTerm(); // Custom property.
   };
 
   return (
@@ -745,13 +746,15 @@ const TableList = <TData, TValue>({
   data,
   id,
   defaultCols,
-  globalTerm
+  globalTerm,
+  onReset
 }: {
   columns?: ColumnDef<TData, TValue>[];
   data?: TData[];
   id: string;
   defaultCols?: string[];
   globalTerm?: string;
+  onReset?: () => void;
 }) => {
   const isMobile = useIsMobile();
   const tableScrollContext = useContext(ScrollMemoryContext);
@@ -839,6 +842,10 @@ const TableList = <TData, TValue>({
       }
     }
   });
+
+  // Custom property.
+  // TODO: Make cleaner.
+  table.resetSearchTerm = onReset;
 
   // Initialize the column visibility (and ordering) from the defaults when the table has no state,
   // and fill in columns missing from a restored state. Missing columns otherwise default to visible,
@@ -945,7 +952,11 @@ const TableList = <TData, TValue>({
                 Displaying {table.getRowCount()} results of {table.getPreFilteredRowModel().rows.length}
                 <span
                   className="ms-2 text-accent-dark cursor-pointer"
-                  onClick={() => table.resetColumnFilters()}
+                  onClick={() => {
+                    // TODO: Add a confirm prompt here.
+                    table.resetColumnFilters();
+                    onReset?.();
+                  }}
                 >
                   Clear filters
                 </span>
@@ -995,6 +1006,7 @@ const TableListFilterable = <TData, TValue>({
           id={id}
           defaultCols={defaultCols}
           globalTerm={searchTerm}
+          onReset={() => setSearchTerm("")}
         />
       </VStack>
     </>

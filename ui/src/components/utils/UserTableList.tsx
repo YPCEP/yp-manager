@@ -384,6 +384,7 @@ const UserTableList = ({
             id={syncAcrossRoles ? SHARED_TABLE_ID : (activeRoles || []).join("-")}
             defaultCols={["Role", "Group", "Name", "Email", "Assignments", "Date", "Status", "Action"]}
             globalTerm={searchTerm}
+            onReset={() => setSearchTerm("")}
           />
         ) : (
           <VStack
@@ -508,6 +509,7 @@ const UserGlobalSearchList = ({ onSelect }: { onSelect?: (registrationData: Regi
           columns={data?.columns}
           data={data?.data}
           defaultCols={["Role", "Group", "Name", "Email", "Date", "Action"]}
+          onReset={() => setSearchTerm("")}
         />
       </VStack>
     </>
