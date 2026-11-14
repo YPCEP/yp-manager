@@ -213,6 +213,7 @@ const SidePanel = ({
           <HStack
             grow
             scrollY
+            className="side-panel-content"
           >
             {children}
           </HStack>
