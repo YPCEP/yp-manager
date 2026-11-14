@@ -138,6 +138,9 @@ const buildData = (
     {
       accessorKey: "Assignments",
       header: "Assignments",
+      // Derive the filter value from the assignments, so the column filter offers Assigned/Unassigned.
+      accessorFn: (row) => (row.registration.assignments.length > 0 ? "Assigned" : "Unassigned"),
+      meta: { plainCell: false },
       cell: ({ row }) => (
         <AssignmentsCell
           registrationId={row.original.registration.id}

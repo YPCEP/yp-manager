@@ -496,7 +496,7 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
                 data-testid="table-row"
               >
                 {row.getVisibleCells().map((cell: Cell<TData, unknown>) => {
-                  const isString = typeof cell.getValue() === "string";
+                  const isString = usesPlainCell(cell);
                   // Cells render through the column definition, so columns can bring their own
                   // renderer. Columns without one fall back to their raw value.
                   const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
@@ -647,7 +647,7 @@ const TableListBodyMobile = <TData,>({ table }: { table: Table<TData> }) => {
                     .getVisibleCells()
                     .filter((cell) => cell.column.id !== "Action")
                     .map((cell: Cell<TData, unknown>) => {
-                      const isString = typeof cell.getValue() === "string";
+                      const isString = usesPlainCell(cell);
                       // Cells render through the column definition, so columns can bring their own
                       // renderer. Columns without one fall back to their raw value.
                       const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
@@ -688,6 +688,15 @@ const TableListBodyMobile = <TData,>({ table }: { table: Table<TData> }) => {
       </VStack>
     </>
   );
+};
+
+/**
+Whether a cell should use the plain text styling. String values default to the plain styling,
+but columns with a custom renderer can opt out through `meta.plainCell`.
+ */
+const usesPlainCell = <TData,>(cell: Cell<TData, unknown>): boolean => {
+  const meta = cell.column.columnDef.meta as { plainCell?: boolean } | undefined;
+  return meta?.plainCell ?? typeof cell.getValue() === "string";
 };
 
 /**
@@ -777,11 +786,12 @@ const TableList = <TData, TValue>({
 
   // Calculate the visible columns based on defaultCols.
   const defaultVisibleColumns = columns?.reduce<VisibilityState>((acc, col) => {
-    const accessorKey = (col as { accessorKey?: string }).accessorKey;
-    if (!defaultCols || !accessorKey) {
+    // Custom accessor columns identify themselves by id instead of by accessor key.
+    const key = (col as { accessorKey?: string }).accessorKey ?? col.id;
+    if (!defaultCols || !key) {
       return acc;
     }
-    return { ...acc, [accessorKey]: defaultCols.includes(accessorKey) };
+    return { ...acc, [key]: defaultCols.includes(key) };
   }, {});
 
   // Define multi-value column filter.
