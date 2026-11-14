@@ -580,6 +580,14 @@ fragment RegistrationDetailFields on RegistrationData {
     status
     data
     isCommentSubscribed
+    emails {
+        id
+        subject
+        content
+        sentBy
+        sentTo
+        sentDate
+    }
     comments {
         id
         date

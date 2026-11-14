@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ShowByFeature from "@/components/utils/ShowByFeature";
 import { AssignmentPanel } from "@/features/management/AssignmentPanel";
+import { RegistrationEmails } from "@/features/management/registration-detail/RegistrationEmails";
 import { RegistrationComments } from "@/features/management/RegistrationComments";
 import { RegistrationFileBrowser } from "@/features/management/RegistrationFileBrowser";
 import { AssignActivityPanel, AssignmentInvitationPanel } from "@/features/management/RegistrationPanels";
@@ -52,7 +53,7 @@ import {
   X
 } from "lucide-react";
 import Link from "next/link";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 const RegistrationActions = ({
@@ -63,6 +64,12 @@ const RegistrationActions = ({
   onAction: () => void;
 }) => {
   const self = useContext(UserContext).self;
+
+  // Radix reads a virtual anchor ref only when the anchor mounts, so changing a ref
+  // alone does not update descendants. Store the element in state so the popover
+  // re-renders with the sidebar anchor once it attaches.
+  const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
+  const panelRef = useMemo(() => ({ current: panelElement }), [panelElement]);
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [assignActivityModalOpen, setAssignActivityModalOpen] = useState(false);
@@ -320,6 +327,7 @@ const RegistrationActions = ({
       </Modal>
 
       <VStack
+        ref={setPanelElement}
         gap={32}
         grow
         height="fit-content"
@@ -825,6 +833,11 @@ const RegistrationActions = ({
             </CardHeader>
           </Card>
         </VStack>
+
+        <RegistrationEmails
+          emails={registrationData.emails}
+          anchor={panelRef}
+        />
 
         <RegistrationComments
           registration={registrationData}

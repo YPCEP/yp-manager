@@ -5,6 +5,7 @@ from typing import Annotated, Union
 import strawberry
 from app.db.repositories.assignment import AssignmentModel
 from app.db.repositories.comment import CommentRepository
+from app.db.repositories.email import EmailModel, EmailRepository
 from app.db.repositories.group import GroupRepository
 from app.db.repositories.invitation import (
     PendingInvitationQueryModel,
@@ -262,6 +263,19 @@ class RegistrationData:
         return await info.context.registration_comments_loader.load(parent.id)
 
     @strawberry.field()
+    async def emails(
+        self, info: strawberry.Info, parent: strawberry.Parent["RegistrationData"]
+    ) -> list["EmailData"]:
+        """
+        Get emails involving this registration that the subject may read.
+        """
+
+        emails = await EmailRepository(info.context.token).list_for_registration(
+            parent.id
+        )
+        return [EmailData.from_model(email) for email in emails]
+
+    @strawberry.field()
     async def is_comment_subscribed(
         self, info: strawberry.Info, parent: strawberry.Parent["RegistrationData"]
     ) -> bool:
@@ -362,6 +376,32 @@ class CommentData:
         Get the registration this comment belongs to.
         """
         return await info.context.registration_loader.load(parent.registration_id)
+
+
+@strawberry.type
+class EmailData:
+    """
+    Represents an email involving a registration.
+    """
+
+    id: str
+    subject: str
+    content: str | None
+    sent_by: str | None
+    sent_to: list[str]
+    sent_date: datetime.datetime
+
+    @classmethod
+    def from_model(cls, model: EmailModel) -> "EmailData":
+        """Create the GraphQL type from an EmailModel."""
+        return cls(
+            id=model.id,
+            subject=model.subject,
+            content=model.content,
+            sent_by=model.sent_by,
+            sent_to=model.sent_to,
+            sent_date=model.sent_date,
+        )
 
 
 @strawberry.type

@@ -26,7 +26,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 const RegistrationDetail = ({ id }: { id: string }) => {
   const self = useContext(UserContext).self;
   const topbar = useContext(TopbarContext);
-  const isMobile = useIsMobile();
+  const isScreenSmall = useIsMobile(1024);
 
   const { registrationData, registrationDataRef, setRegistrationDataSync } = useSyncedRegistration();
   const requestSequenceRef = useRef(0);
@@ -47,6 +47,13 @@ const RegistrationDetail = ({ id }: { id: string }) => {
     const pinned = storageGet<PinnedRegistration[]>("pinned_registrations") ?? [];
     setIsPinned(pinned.some((p: PinnedRegistration) => p.id === id));
   }, [id]);
+
+  // Close mobile modal if the screen becomes big.
+  useEffect(() => {
+    if (!isScreenSmall && isMobileExpanded) {
+      setIsMobileExpanded(false);
+    }
+  }, [isScreenSmall, isMobileExpanded]);
 
   const togglePin = () => {
     if (!registrationData) return;
@@ -208,9 +215,9 @@ const RegistrationDetail = ({ id }: { id: string }) => {
         >
           <div className="main-content">
             <VStack scrollY>
-              {
+              {isScreenSmall && (
                 /* Mobile header with Quick Actions button. */
-                <VStack className="lg:hidden!">
+                <VStack>
                   <Card>
                     <CardHeader>
                       <HStack
@@ -231,12 +238,12 @@ const RegistrationDetail = ({ id }: { id: string }) => {
                     </CardHeader>
                   </Card>
                 </VStack>
-              }
+              )}
 
               {
                 // Desktop header with pfp and hints. Do not load at all on mobile, but it might still be mounted on mid-sized screens.
-                !isMobile && (
-                  <HStack className="hidden! lg:flex!">
+                !isScreenSmall && (
+                  <HStack>
                     <ProfilePhoto
                       registration={registrationData}
                       onEdit={handleEdit}
@@ -296,10 +303,10 @@ const RegistrationDetail = ({ id }: { id: string }) => {
               </VStack>
             </VStack>
           </div>
-          <VStack className="hidden! lg:flex!">
-            {
-              // Avoid mounting at all on mobile. It will still mount on non-mobile screens smaller than lg.
-              registrationData && !isMobile && (
+          {
+            // Avoid mounting at all on mobile. It will still mount on non-mobile screens smaller than lg.
+            registrationData && !isScreenSmall && (
+              <VStack>
                 <SidePanel width={440}>
                   <div className="my-8 mx-4">
                     <RegistrationActions
@@ -308,9 +315,9 @@ const RegistrationDetail = ({ id }: { id: string }) => {
                     />
                   </div>
                 </SidePanel>
-              )
-            }
-          </VStack>
+              </VStack>
+            )
+          }
         </HStack>
       </Skeleton>
     </>
