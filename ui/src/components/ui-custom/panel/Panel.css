@@ -45,6 +45,15 @@
     overflow-x: hidden;
 }
 
+/* Let the panel content shrink instead of overflowing when a flex child has a large intrinsic width. */
+.side-panel-content {
+    min-width: 0;
+}
+
+.side-panel-content > * {
+    min-width: 0;
+}
+
 .side-panel-resizer {
     height: 100%;
     position: sticky;
