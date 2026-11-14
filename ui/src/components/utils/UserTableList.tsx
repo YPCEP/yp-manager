@@ -2,6 +2,7 @@ import { HStack, VStack } from "@/components/ui-custom/Flex";
 import { InputPlus } from "@/components/ui-custom/InputPlus";
 import { TableList } from "@/components/ui-custom/table/TableList";
 import "@/components/ui-custom/table/TableList.css";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RegistrationGlobalSearchDocument, RoleCountsQueryDocument, RoleRegistrationsTableDocument } from "@/graphql";
@@ -18,7 +19,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface UserTableRow {
   [key: string]: unknown;
-  assignments: AssignmentData[];
   registration: RegistrationData;
 }
 
@@ -118,10 +118,6 @@ const buildData = (
       Role: registration.role?.name || "Unknown",
       Group: registration?.groups.at(0)?.name || "Unknown",
       Date: new Date(registration.date).toLocaleDateString("en-US"),
-      Status: registration.status
-        ? registration.status.charAt(0).toUpperCase() + registration.status.slice(1)
-        : "Unknown",
-      assignments: registration.assignments ?? [],
       registration: registration
     };
 
@@ -145,9 +141,19 @@ const buildData = (
       cell: ({ row }) => (
         <AssignmentsCell
           registrationId={row.original.registration.id}
-          assignments={row.original.assignments}
+          assignments={row.original.registration.assignments}
         />
       )
+    },
+    {
+      accessorKey: "Status",
+      header: "Status",
+      cell: ({ row }) => {
+        const status = row.original.registration.status || "Unknown";
+        const statusTitleCase = status ? status.charAt(0).toUpperCase() + status.slice(1) : "Unknown";
+        const statusVariant = status == "active" ? "success" : status == "underway" ? "warning" : "outline";
+        return <Badge variant={statusVariant}>{statusTitleCase}</Badge>;
+      }
     },
     {
       accessorKey: "Action",
