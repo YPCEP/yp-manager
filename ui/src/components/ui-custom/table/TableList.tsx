@@ -835,17 +835,25 @@ const TableList = <TData, TValue>({
     }
   });
 
-  // If the visibility is blank, initialize it (and ordering too).
+  // Initialize the column visibility (and ordering) from the defaults when the table has no state,
+  // and fill in columns missing from a restored state. Missing columns otherwise default to visible,
+  // which leaks non-default columns when state is shared across roles with different column sets.
   // Use useEffect to prevent state updates that cause infinite loops.
   useEffect(() => {
-    if (
-      Object.keys(table.getState().columnVisibility).length === 0 &&
-      defaultCols &&
-      defaultVisibleColumns &&
-      Object.keys(defaultVisibleColumns).length > 0
-    ) {
+    if (!defaultCols || !defaultVisibleColumns || Object.keys(defaultVisibleColumns).length === 0) {
+      return;
+    }
+
+    const currentVisibility = table.getState().columnVisibility;
+
+    if (Object.keys(currentVisibility).length === 0) {
       table.setColumnVisibility(defaultVisibleColumns);
       table.setColumnOrder(defaultCols);
+      return;
+    }
+
+    if (Object.keys(defaultVisibleColumns).some((key) => !(key in currentVisibility))) {
+      table.setColumnVisibility({ ...defaultVisibleColumns, ...currentVisibility });
     }
   }, [defaultVisibleColumns, defaultCols, table]);
 

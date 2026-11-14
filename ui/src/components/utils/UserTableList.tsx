@@ -5,14 +5,15 @@ import "@/components/ui-custom/table/TableList.css";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RegistrationGlobalSearchDocument, RoleCountsQueryDocument, RoleRegistrationsTableDocument } from "@/graphql";
 import { execQuery } from "@/lib/graphql/client";
 import { AssignmentData, RegistrationData, RoleData } from "@/lib/graphql/schema";
 import { useSearchParamsSetter } from "@/lib/hooks";
 import { getFullName } from "@/lib/registrations";
-import { storageGet, storageRemove, storageSet } from "@/lib/storage";
-import { ColumnDef } from "@tanstack/table-core";
-import { Search, Users } from "lucide-react";
+import { storageGet, storageRemove, storageSet, tableStateKey } from "@/lib/storage";
+import { ColumnDef, TableState } from "@tanstack/table-core";
+import { Link2, Link2Off, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,10 @@ export interface UserTableRow {
   [key: string]: unknown;
   registration: RegistrationData;
 }
+
+// Table state key used when filter and column settings are shared across roles.
+const SHARED_TABLE_ID = "registrationTableShared";
+const SYNC_TABLE_KEY = "syncTableAcrossRoles";
 
 export interface BuiltTable<TRow = UserTableRow> {
   columns: ColumnDef<TRow>[];
@@ -206,6 +211,7 @@ const UserTableList = ({
 
   const [activeRoles, setActiveRoles] = useState<string[] | undefined>(roles);
   const [roleData, setRoleData] = useState<RoleData[] | undefined>();
+  const [syncAcrossRoles, setSyncAcrossRoles] = useState<boolean>(false);
 
   const showRolePicker = roles === undefined;
 
@@ -242,6 +248,33 @@ const UserTableList = ({
     setTableData(data);
   };
 
+  // When syncing is enabled, every role uses the same table state key, so column and filter
+  // settings carry over between roles. The current settings are copied over on toggle so the
+  // active view is preserved.
+  const handleSyncToggle = () => {
+    const next = !syncAcrossRoles;
+
+    if (activeRoles) {
+      const currentKey = tableStateKey(activeRoles.join("-"));
+      const sharedKey = tableStateKey(SHARED_TABLE_ID);
+
+      if (next) {
+        const currentState = storageGet<TableState>(currentKey);
+        if (currentState) {
+          storageSet(sharedKey, currentState);
+        }
+      } else {
+        const sharedState = storageGet<TableState>(sharedKey);
+        if (sharedState) {
+          storageSet(currentKey, sharedState);
+        }
+      }
+    }
+
+    setSyncAcrossRoles(next);
+    storageSet(SYNC_TABLE_KEY, next);
+  };
+
   const handleRoleSelect = (roleId: string) => {
     if (roleId == "__default") {
       setActiveRoles(undefined);
@@ -259,11 +292,13 @@ const UserTableList = ({
     populateTable();
   }, [activeRoles, actionLabel, onlyAssigned]);
 
-  // Load last role from local storage, unless explicitly provided.
+  // Load last role and sync preference from local storage, unless roles are explicitly provided.
   useEffect(() => {
     if (roles !== undefined) {
       return;
     }
+
+    setSyncAcrossRoles(storageGet<boolean>(SYNC_TABLE_KEY) ?? false);
 
     const roleId = storageGet<string>("tableRole");
     if (!roleId) {
@@ -319,6 +354,25 @@ const UserTableList = ({
                     </option>
                   ))}
               </select>
+              <Tooltip delayDuration={400}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="invisible"
+                    size="icon"
+                    aria-pressed={syncAcrossRoles}
+                    data-testid="sync-roles-toggle"
+                    onClick={handleSyncToggle}
+                    className={syncAcrossRoles ? "text-accent" : "text-gray"}
+                  >
+                    {syncAcrossRoles ? <Link2 size={16} /> : <Link2Off size={16} />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {syncAcrossRoles
+                    ? "Synced: filters and columns are shared across roles"
+                    : "Sync filters and columns across roles"}
+                </TooltipContent>
+              </Tooltip>
             </HStack>
           )}
         </HStack>
@@ -327,7 +381,7 @@ const UserTableList = ({
           <TableList
             columns={tableData?.columns}
             data={tableData?.data}
-            id={(activeRoles || []).join("-")}
+            id={syncAcrossRoles ? SHARED_TABLE_ID : (activeRoles || []).join("-")}
             defaultCols={["Role", "Group", "Name", "Email", "Assignments", "Date", "Status", "Action"]}
             globalTerm={searchTerm}
           />
