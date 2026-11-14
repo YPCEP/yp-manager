@@ -3,7 +3,7 @@ import typing
 from typing import List
 
 from app.db.data_utils import DataUtils
-from app.db.models import Email, User
+from app.db.models import Email, Registration, User
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel
 from sqlalchemy import or_, select, update
 
@@ -52,6 +52,55 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
         async with self.session() as session:
             emails = await session.scalars(stmt)
             return [EmailModel.model_validate(e) for e in emails]
+
+    async def list_for_registration(self, registration_id: str) -> List[EmailModel]:
+        """
+        List emails involving a registration that the current subject may read.
+        """
+        utils = DataUtils(self.token)
+        own_id = await utils.subject_id
+        can_read_all = await utils.check_feature("all_emails", error_on_fail=False)
+
+        async with self.session() as session:
+            # A registration's email may be stored on the registration data or on
+            # the linked user, so match either one.
+            data_email = await session.scalar(
+                select(Registration.data["Email"].astext).where(
+                    Registration.id == registration_id
+                )
+            )
+            user_email = await session.scalar(
+                select(User.email).where(User.registration_id == registration_id)
+            )
+
+            participant_emails = [email for email in (data_email, user_email) if email]
+            if not participant_emails:
+                return []
+
+            stmt = select(Email).where(
+                or_(
+                    Email.sent_by.in_(participant_emails),
+                    Email.sent_to.overlap(participant_emails),
+                )
+            )
+
+            # Without the all_emails feature, the subject must also be a
+            # participant in the email.
+            if not can_read_all:
+                own_email = (
+                    select(User.email).where(User.id == own_id).scalar_subquery()
+                )
+                stmt = stmt.where(
+                    or_(
+                        Email.sent_by == own_email,
+                        Email.sent_to.any(own_email),
+                    )
+                )
+
+            stmt = stmt.order_by(Email.sent_date.desc())
+
+            emails = await session.scalars(stmt)
+            return [EmailModel.model_validate(email) for email in emails]
 
     async def list_readable(self):
         own_id = await DataUtils(self.token).subject_id

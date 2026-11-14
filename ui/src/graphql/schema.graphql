@@ -102,6 +102,15 @@ type CommentMutation {
 """Date with time (isoformat)"""
 scalar DateTime
 
+type EmailData {
+  id: String!
+  subject: String!
+  content: String
+  sentBy: String
+  sentTo: [String!]!
+  sentDate: DateTime!
+}
+
 type GroupData {
   id: String!
   name: String!
@@ -198,6 +207,7 @@ type RegistrationData {
   role: RoleData
   person: PersonData
   comments: [CommentData!]!
+  emails: [EmailData!]!
   isCommentSubscribed: Boolean!
   tasks: [ActivityTypeData!]!
 }

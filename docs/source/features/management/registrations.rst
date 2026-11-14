@@ -96,6 +96,13 @@ Some items on the sidebar may contain links to additional information.
 .. tip::
    You can subscribe to a comment section to receive notification emails on a per-registration basis.
 
+Emails
+-------
+
+The sidebar lists the emails the registrant sent or received.
+You can only see emails that you also sent or received, unless you are a Program Leader or admin.
+Click an email to preview its contents in a popover.
+
 
 Quick Actions
 ++++++++++++++

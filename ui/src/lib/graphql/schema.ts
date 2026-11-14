@@ -36,6 +36,7 @@ export interface RegistrationData {
     status: string;
     data: Record<string, RegistrationDataValue>;
     comments: CommentData[];
+    emails: EmailData[];
     isCommentSubscribed?: boolean;
     // Dates arrive from GraphQL as ISO strings, so they are parsed where they are displayed.
     date: string;
@@ -63,6 +64,16 @@ export interface GroupData {
     leaders: RegistrationData[];
     members?: RegistrationData[];
     registrationsOpen: boolean;
+}
+
+export interface EmailData {
+    id: string;
+    subject: string;
+    content?: string;
+    sentBy: string | null;
+    sentTo: string[];
+    // Dates arrive from GraphQL as ISO strings, so they are parsed where they are displayed.
+    sentDate: string;
 }
 
 export interface CommentData {
