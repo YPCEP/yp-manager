@@ -485,6 +485,70 @@ const TableListHeader = <TData,>({
   );
 };
 
+/**
+Renders a plain text cell. Hovering a truncated cell shows the full, single-line value in a fixed
+overlay that is clamped to the table container, so neither the table nor the page overflows.
+ */
+const PlainCell = <TData,>({ cell }: { cell: Cell<TData, unknown> }) => {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [overlay, setOverlay] = useState<{ left: number; top: number; width: number } | undefined>();
+
+  // Columns can supply their own renderer, otherwise the raw value is used.
+  const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
+
+  const handleMouseEnter = () => {
+    const anchor = anchorRef.current;
+    if (!anchor || anchor.scrollWidth <= anchor.clientWidth) {
+      return;
+    }
+
+    const containerRect = anchor.closest(".table-container")?.getBoundingClientRect();
+    const anchorRect = anchor.getBoundingClientRect();
+
+    // Keep the overlay inside the visible area of the table container.
+    const boundaryLeft = Math.max(containerRect?.left ?? 0, 0);
+    const boundaryRight = Math.min(containerRect?.right ?? window.innerWidth, window.innerWidth);
+    const availableWidth = Math.max(boundaryRight - boundaryLeft, 0);
+
+    const contentWidth = anchor.scrollWidth;
+    const width = Math.min(contentWidth, availableWidth);
+
+    // Move the overlay left when needed so the whole value stays within the container.
+    const left =
+      contentWidth <= availableWidth
+        ? Math.min(Math.max(anchorRect.left, boundaryLeft), boundaryRight - contentWidth)
+        : boundaryLeft;
+
+    setOverlay({ left: left, top: anchorRect.top, width: width });
+  };
+
+  return (
+    <div className="cell-plain bg-inherit">
+      <div
+        ref={anchorRef}
+        className="p-2 bg-inherit ps-3 truncate"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={() => setOverlay(undefined)}
+      >
+        {flexRender(rendered, cell.getContext())}
+      </div>
+      {overlay && (
+        <div
+          className="bg-background-solid border-border shadow-lg rounded-md p-2 ps-3 truncate pointer-events-none z-50"
+          style={{
+            position: "fixed",
+            left: overlay.left,
+            top: overlay.top,
+            width: overlay.width
+          }}
+        >
+          {flexRender(rendered, cell.getContext())}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
   return (
     <>
@@ -509,11 +573,7 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
                       data-testid={`cell-${cell.column.id}`}
                     >
                       {isString ? (
-                        <div className="cell-plain bg-inherit">
-                          <div className="p-2 bg-inherit ps-3 truncate z-1 hover:relative hover:w-fit hover:rounded-sm">
-                            {flexRender(rendered, cell.getContext())}
-                          </div>
-                        </div>
+                        <PlainCell cell={cell} />
                       ) : (
                         <div className="px-2 py-1 align-middle">{flexRender(rendered, cell.getContext())}</div>
                       )}
