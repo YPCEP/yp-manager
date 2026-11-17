@@ -133,13 +133,13 @@ async def keyword_search(
     )
 
 
-async def industry_search(
-    ctx, target_id: str, industry: str
+async def field_fuzzy_search(
+    ctx, target_id: str, field: str, value: str
 ) -> SearchOutput | SearchFailure:
     """
-    Search for candidates within a industry literal string.
+    Search for candidates with a fuzzy match on a specific registration field.
     """
-    _dev_log(f"Industry search tool called for {target_id}: {industry}")
+    _dev_log(f"Field fuzzy search tool called for {target_id}: {field}={value}")
 
     token = ctx.deps.token
     reg_repo = RegistrationRepository(token)
@@ -176,13 +176,15 @@ async def industry_search(
             groups=[g.id for g in target_groups],
             unassigned=True,
             allows_ai=True,
-            data_key="Industry",
-            data_values=[industry],
+            fuzzy_key=field,
+            fuzzy_value=value,
             limit=10,
         )
     )
     if not candidates:
-        return SearchFailure(message=f"No candidates found in industry: {industry}.")
+        return SearchFailure(
+            message=f"No candidates found for {field} matching: {value}."
+        )
     candidate_ids = [candidate.id for candidate in candidates]
 
     comments = await comment_repo.list(

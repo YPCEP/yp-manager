@@ -1,7 +1,7 @@
 from app.services.ai.agents.matcher import (
     display_matches,
+    field_fuzzy_search,
     file_search,
-    industry_search,
     keyword_search,
 )
 from app.services.ai.agents.tool_errors import tool_error_hooks
@@ -36,7 +36,7 @@ async def general_agent() -> Agent:
     )
 
     agent.tool(keyword_search)
-    agent.tool(industry_search)
+    agent.tool(field_fuzzy_search)
     agent.tool(file_search)
     agent.tool_plain(display_matches)
 

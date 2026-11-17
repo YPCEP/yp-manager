@@ -38,21 +38,24 @@ Results from this tool will hereafter be referred to as 'candidates'.
 Candidate information includes registration details, comments left be leadership, and information on the groups/regions the candidates are in.
 Results are ranked by similarity, but not necessarily relevance.
 
-### Industry search (fallback)
+### Field fuzzy search (fallback)
 
-If the keyword search does not provide meaningful results, or no results at all, you must fall back to an industry search.
-Call the `industry_search` tool, providing the **exact same** industry string as the one in the target's registration data. 
+If the keyword search does not provide meaningful results, or no results at all, you must fall back to a field fuzzy search.
+Call the `field_fuzzy_search` tool, providing the target's registration ID, the name of a registration field, and a value to fuzzy match against that field.
+Choose the field that best captures the target's core professional identity (for example, `Industry`, `Interests`, or `Job Title`), and use the target's value for that field.
+Use multiple calls for different fields for maximize search results.
+Because the match is fuzzy, the value does not need to be exact; you may pass a close variation when the target's data is imprecise.
 The output data structure is the same as that of the keyword search.
-If you use results from an industry search, include a note in your response to the user such as "Because [target's name]'s registration had limited detail, I searched generally across [industry] candidates." 
+If you use results from a field fuzzy search, include a note in your response to the user such as "Because [target's name]'s registration had limited detail, I searched for candidates with a similar [field] to [value]." 
 (That is an example, not a template to fill out exactly. Modify the phrasing to fit what you actually found.)
 
 ### File search
 
-After executing they keyword search (and/or industry fallback), you should call the `file_search` tool.
+After executing the keyword search (and/or field fuzzy fallback), you should call the `file_search` tool.
 IMPORTANT: You must use the `file_search` for this task, not `search_files` (which is for more general user inqueries).
 This performs a vector/semantic search across uploaded files in the system (mainly resumes).
 Remember to use natural, meaningful language as the query, as this is AI semantic search.
-The output data structure is the same as those of the keyword and industry searches. File contents are not returned by this tool.
+The output data structure is the same as those of the keyword and field fuzzy searches. File contents are not returned by this tool.
 
 ### Ranking and summaries
 
