@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SYNC_TABLE_KEY } from "@/components/utils/UserTableList";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ScrollMemoryContext } from "@/lib/providers/ScrollMemoryProvider";
 import { storageGet, storageSet, tableStateKey } from "@/lib/storage";
@@ -66,11 +67,13 @@ const escapeCsvValue = (value: unknown): string => {
 
 const TableListSettings = <TData,>({
   tableId,
-  table
+  table,
+  onReset
 }: {
   tableId: string;
   table: Table<TData>;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [mousePosition, setMousePosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -159,6 +162,7 @@ const TableListSettings = <TData,>({
   const handleReset = () => {
     setResetConfirmOpen(false);
     table.reset();
+    onReset?.();
   };
 
   return (
@@ -405,11 +409,13 @@ const ColumnFilter = <TData,>({ table, column }: { table: Table<TData>; column: 
 const TableListHeader = <TData,>({
   table,
   tableId,
-  defaultOrder
+  defaultOrder,
+  onReset
 }: {
   table: Table<TData>;
   tableId: string;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   return (
     <>
@@ -434,6 +440,7 @@ const TableListHeader = <TData,>({
                     table={table}
                     tableId={tableId}
                     defaultOrder={defaultOrder}
+                    onReset={onReset}
                   />
                 ) : (
                   <>
@@ -483,6 +490,70 @@ const TableListHeader = <TData,>({
   );
 };
 
+/**
+Renders a plain text cell. Hovering a truncated cell shows the full, single-line value in a fixed
+overlay that is clamped to the table container, so neither the table nor the page overflows.
+ */
+const PlainCell = <TData,>({ cell }: { cell: Cell<TData, unknown> }) => {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [overlay, setOverlay] = useState<{ left: number; top: number; width: number } | undefined>();
+
+  // Columns can supply their own renderer, otherwise the raw value is used.
+  const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
+
+  const handleMouseEnter = () => {
+    const anchor = anchorRef.current;
+    if (!anchor || anchor.scrollWidth <= anchor.clientWidth) {
+      return;
+    }
+
+    const containerRect = anchor.closest(".table-container")?.getBoundingClientRect();
+    const anchorRect = anchor.getBoundingClientRect();
+
+    // Keep the overlay inside the visible area of the table container.
+    const boundaryLeft = Math.max(containerRect?.left ?? 0, 0);
+    const boundaryRight = Math.min(containerRect?.right ?? window.innerWidth, window.innerWidth);
+    const availableWidth = Math.max(boundaryRight - boundaryLeft, 0);
+
+    const contentWidth = anchor.scrollWidth;
+    const width = Math.min(contentWidth, availableWidth);
+
+    // Move the overlay left when needed so the whole value stays within the container.
+    const left =
+      contentWidth <= availableWidth
+        ? Math.min(Math.max(anchorRect.left, boundaryLeft), boundaryRight - contentWidth)
+        : boundaryLeft;
+
+    setOverlay({ left: left, top: anchorRect.top, width: width });
+  };
+
+  return (
+    <div className="cell-plain bg-inherit">
+      <div
+        ref={anchorRef}
+        className="p-2 bg-inherit ps-3 truncate"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={() => setOverlay(undefined)}
+      >
+        {flexRender(rendered, cell.getContext())}
+      </div>
+      {overlay && (
+        <div
+          className="bg-background-solid border-border shadow-lg rounded-md p-2 ps-3 truncate pointer-events-none z-50"
+          style={{
+            position: "fixed",
+            left: overlay.left,
+            top: overlay.top,
+            width: overlay.width
+          }}
+        >
+          {flexRender(rendered, cell.getContext())}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
   return (
     <>
@@ -496,7 +567,7 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
                 data-testid="table-row"
               >
                 {row.getVisibleCells().map((cell: Cell<TData, unknown>) => {
-                  const isString = typeof cell.getValue() === "string";
+                  const isString = usesPlainCell(cell);
                   // Cells render through the column definition, so columns can bring their own
                   // renderer. Columns without one fall back to their raw value.
                   const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
@@ -507,11 +578,7 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
                       data-testid={`cell-${cell.column.id}`}
                     >
                       {isString ? (
-                        <div className="cell-plain bg-inherit">
-                          <div className="p-2 bg-inherit ps-3 truncate z-1 hover:relative hover:w-fit hover:rounded-sm">
-                            {flexRender(rendered, cell.getContext())}
-                          </div>
-                        </div>
+                        <PlainCell cell={cell} />
                       ) : (
                         <div className="px-2 py-1 align-middle">{flexRender(rendered, cell.getContext())}</div>
                       )}
@@ -530,11 +597,13 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
 const TableListHeaderMobile = <TData,>({
   table,
   tableId,
-  defaultOrder
+  defaultOrder,
+  onReset
 }: {
   table: Table<TData>;
   tableId: string;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   const headers = table.getHeaderGroups().at(0)?.headers;
 
@@ -615,6 +684,7 @@ const TableListHeaderMobile = <TData,>({
         table={table}
         tableId={tableId}
         defaultOrder={defaultOrder}
+        onReset={onReset}
       />
     </HStack>
   );
@@ -647,7 +717,7 @@ const TableListBodyMobile = <TData,>({ table }: { table: Table<TData> }) => {
                     .getVisibleCells()
                     .filter((cell) => cell.column.id !== "Action")
                     .map((cell: Cell<TData, unknown>) => {
-                      const isString = typeof cell.getValue() === "string";
+                      const isString = usesPlainCell(cell);
                       // Cells render through the column definition, so columns can bring their own
                       // renderer. Columns without one fall back to their raw value.
                       const rendered = cell.column.columnDef.cell ?? (cell.getValue() as ReactNode);
@@ -688,6 +758,15 @@ const TableListBodyMobile = <TData,>({ table }: { table: Table<TData> }) => {
       </VStack>
     </>
   );
+};
+
+/**
+Whether a cell should use the plain text styling. String values default to the plain styling,
+but columns with a custom renderer can opt out through `meta.plainCell`.
+ */
+const usesPlainCell = <TData,>(cell: Cell<TData, unknown>): boolean => {
+  const meta = cell.column.columnDef.meta as { plainCell?: boolean } | undefined;
+  return meta?.plainCell ?? typeof cell.getValue() === "string";
 };
 
 /**
@@ -735,16 +814,23 @@ const TableList = <TData, TValue>({
   data,
   id,
   defaultCols,
-  globalTerm
+  globalTerm,
+  onReset
 }: {
   columns?: ColumnDef<TData, TValue>[];
   data?: TData[];
   id: string;
   defaultCols?: string[];
   globalTerm?: string;
+  onReset?: () => void;
 }) => {
   const isMobile = useIsMobile();
   const tableScrollContext = useContext(ScrollMemoryContext);
+
+  // Track which table id has had its stored state applied. Defaults and saves are skipped until
+  // then, so mounting cannot overwrite the stored state with the default one.
+  const [loadedStateId, setLoadedStateId] = useState<string | undefined>();
+  const isStateLoaded = loadedStateId === id;
 
   // Ref to the table scroll element. We use this to set the table height from memory on load.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -761,7 +847,11 @@ const TableList = <TData, TValue>({
     }
     scrollSaveTimeoutRef.current = window.setTimeout(() => {
       if (scrollRef.current) {
-        tableScrollContext.setScrollHeight(id, scrollRef.current.scrollTop);
+        const syncTableAcrossRoles = storageGet(SYNC_TABLE_KEY);
+        const scrollId = syncTableAcrossRoles ? "shared" : id;
+
+        tableScrollContext.setScrollTop(id, scrollRef.current.scrollTop);
+        tableScrollContext.setScrollLeft(scrollId, scrollRef.current.scrollLeft);
       }
     }, 150);
   };
@@ -777,11 +867,12 @@ const TableList = <TData, TValue>({
 
   // Calculate the visible columns based on defaultCols.
   const defaultVisibleColumns = columns?.reduce<VisibilityState>((acc, col) => {
-    const accessorKey = (col as { accessorKey?: string }).accessorKey;
-    if (!defaultCols || !accessorKey) {
+    // Custom accessor columns identify themselves by id instead of by accessor key.
+    const key = (col as { accessorKey?: string }).accessorKey ?? col.id;
+    if (!defaultCols || !key) {
       return acc;
     }
-    return { ...acc, [accessorKey]: defaultCols.includes(accessorKey) };
+    return { ...acc, [key]: defaultCols.includes(key) };
   }, {});
 
   // Define multi-value column filter.
@@ -825,21 +916,7 @@ const TableList = <TData, TValue>({
     }
   });
 
-  // If the visibility is blank, initialize it (and ordering too).
-  // Use useEffect to prevent state updates that cause infinite loops.
-  useEffect(() => {
-    if (
-      Object.keys(table.getState().columnVisibility).length === 0 &&
-      defaultCols &&
-      defaultVisibleColumns &&
-      Object.keys(defaultVisibleColumns).length > 0
-    ) {
-      table.setColumnVisibility(defaultVisibleColumns);
-      table.setColumnOrder(defaultCols);
-    }
-  }, [defaultVisibleColumns, defaultCols, table]);
-
-  // Load stored state, if available.
+  // Load stored state before applying defaults or saving, so restored visibility is not reset.
   useEffect(() => {
     const newState = storageGet<TableState>(tableStateKey(id));
     if (newState) {
@@ -847,20 +924,56 @@ const TableList = <TData, TValue>({
     } else {
       table.reset();
     }
+
+    setLoadedStateId(id);
   }, [id]);
+
+  // Initialize the column visibility (and ordering) from the defaults when the table has no state,
+  // and fill in columns missing from a restored state. Missing columns otherwise default to visible,
+  // which leaks non-default columns when state is shared across roles with different column sets.
+  // Use useEffect to prevent state updates that cause infinite loops.
+  useEffect(() => {
+    if (!isStateLoaded) {
+      return;
+    }
+
+    if (!defaultCols || !defaultVisibleColumns || Object.keys(defaultVisibleColumns).length === 0) {
+      return;
+    }
+
+    const currentVisibility = table.getState().columnVisibility;
+
+    if (Object.keys(currentVisibility).length === 0) {
+      table.setColumnVisibility(defaultVisibleColumns);
+      table.setColumnOrder(defaultCols);
+      return;
+    }
+
+    if (Object.keys(defaultVisibleColumns).some((key) => !(key in currentVisibility))) {
+      table.setColumnVisibility({ ...defaultVisibleColumns, ...currentVisibility });
+    }
+  }, [isStateLoaded, defaultVisibleColumns, defaultCols, table]);
 
   // Load scroll state.
   useEffect(() => {
     if (!scrollRef.current) {
       return;
     }
-    scrollRef.current.scrollTop = tableScrollContext.getScrollHeight(id);
+    const syncTableAcrossRoles = storageGet(SYNC_TABLE_KEY);
+    const scrollId = syncTableAcrossRoles ? "shared" : id;
+
+    scrollRef.current.scrollTop = tableScrollContext.getScrollTop(id);
+    scrollRef.current.scrollLeft = tableScrollContext.getScrollLeft(scrollId);
   }, [scrollRef.current, data]);
 
-  // Save state to localstorage.
+  // Save state to localstorage once the stored state has been applied.
   useEffect(() => {
+    if (!isStateLoaded) {
+      return;
+    }
+
     storageSet(tableStateKey(id), table.getState());
-  }, [table.getState()]);
+  }, [isStateLoaded, id, table.getState()]);
 
   return (
     <div
@@ -874,7 +987,7 @@ const TableList = <TData, TValue>({
         onScroll={updateHeight}
       >
         <Skeleton
-          deps={[columns, data]}
+          deps={[columns, data, isStateLoaded]}
           width="100%"
           height={300}
           loadChildren={false}
@@ -889,6 +1002,7 @@ const TableList = <TData, TValue>({
                   table={table}
                   tableId={id}
                   defaultOrder={defaultCols}
+                  onReset={onReset}
                 />
                 <TableListBody table={table} />
               </div>
@@ -898,6 +1012,7 @@ const TableList = <TData, TValue>({
                   table={table}
                   tableId={id}
                   defaultOrder={defaultCols}
+                  onReset={onReset}
                 />
                 <TableListBodyMobile table={table} />
               </>
@@ -918,7 +1033,11 @@ const TableList = <TData, TValue>({
                 Displaying {table.getRowCount()} results of {table.getPreFilteredRowModel().rows.length}
                 <span
                   className="ms-2 text-accent-dark cursor-pointer"
-                  onClick={() => table.resetColumnFilters()}
+                  onClick={() => {
+                    // TODO: Add a confirm prompt here.
+                    table.resetColumnFilters();
+                    onReset?.();
+                  }}
                 >
                   Clear filters
                 </span>
@@ -968,6 +1087,7 @@ const TableListFilterable = <TData, TValue>({
           id={id}
           defaultCols={defaultCols}
           globalTerm={searchTerm}
+          onReset={() => setSearchTerm("")}
         />
       </VStack>
     </>

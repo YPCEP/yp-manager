@@ -1,13 +1,17 @@
 import { createContext, ReactNode, useCallback, useMemo, useState } from "react";
 
 interface ScrollMemoryData {
-  getScrollHeight: (id: string) => number;
-  setScrollHeight: (id: string, height: number) => void;
+  getScrollTop: (id: string) => number;
+  setScrollTop: (id: string, top: number) => void;
+  getScrollLeft: (id: string) => number;
+  setScrollLeft: (id: string, left: number) => void;
 }
 
 export const ScrollMemoryContext = createContext<ScrollMemoryData>({
-  getScrollHeight: () => 0,
-  setScrollHeight: () => undefined
+  getScrollTop: () => 0,
+  setScrollTop: () => undefined,
+  getScrollLeft: () => 0,
+  setScrollLeft: () => undefined
 });
 
 /**
@@ -15,25 +19,27 @@ export const ScrollMemoryContext = createContext<ScrollMemoryData>({
  * This should be used in the app root component.
  */
 const ScrollMemoryProvider = ({ children }: { children: ReactNode }) => {
-  const [scrollPositions, setScrollPositions] = useState<Record<string, number>>({});
+  const [scrollTops, setScrollTops] = useState<Record<string, number>>({});
+  const [scrollLefts, setScrollLefts] = useState<Record<string, number>>({});
 
-  const getScrollHeight = useCallback(
-    (id: string) => {
-      return scrollPositions[id] ?? 0;
-    },
-    [scrollPositions]
-  );
+  const getScrollTop = useCallback((id: string) => scrollTops[id] ?? 0, [scrollTops]);
+  const setScrollTop = useCallback((id: string, top: number) => {
+    setScrollTops((previous) => (previous[id] === top ? previous : { ...previous, [id]: top }));
+  }, []);
 
-  const setScrollHeight = useCallback((id: string, height: number) => {
-    setScrollPositions((previous) => ({ ...previous, [id]: height }));
+  const getScrollLeft = useCallback((id: string) => scrollLefts[id] ?? 0, [scrollLefts]);
+  const setScrollLeft = useCallback((id: string, left: number) => {
+    setScrollLefts((previous) => (previous[id] === left ? previous : { ...previous, [id]: left }));
   }, []);
 
   const value = useMemo(
     () => ({
-      getScrollHeight: getScrollHeight,
-      setScrollHeight: setScrollHeight
+      getScrollTop: getScrollTop,
+      setScrollTop: setScrollTop,
+      getScrollLeft: getScrollLeft,
+      setScrollLeft: setScrollLeft
     }),
-    [getScrollHeight, setScrollHeight]
+    [getScrollTop, setScrollTop, getScrollLeft, setScrollLeft]
   );
 
   return <ScrollMemoryContext value={value}>{children}</ScrollMemoryContext>;
