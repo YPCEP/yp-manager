@@ -18,16 +18,10 @@ jobs:
       id-token: write
 
     env:
-      TF_VAR_railway_token: ${{ secrets.RAILWAY_TOKEN }}
-      PROJECT_PROD: ${{ vars.PROJECT_PROD }}
-      PROJECT_STAGING: ${{ vars.PROJECT_STAGING }}
-      DOMAIN_PROD: ${{ vars.DOMAIN_PROD || 'ypcep.org' }}
-      DOMAIN_STAGING: ${{ vars.DOMAIN_STAGING || 'staging.ypcep.org' }}
-      ENVIRONMENT_STAGING: ${{ vars.ENVIRONMENT_STAGING }}
-      ENVIRONMENT_PROD: ${{ vars.ENVIRONMENT_PROD }}
-      TF_VAR_domain_root: ${{ vars.DOMAIN_STAGING }}
-      TF_VAR_railway_project_id: ${{ vars.PROJECT_STAGING }}
-      TF_VAR_railway_environment_id: ${{ vars.ENVIRONMENT_STAGING }}
+      DOMAIN: ${{ vars.DOMAIN_STAGING || 'staging.ypcep.org' }}
+      PROJECT: ${{ vars.PROJECT_STAGING }}
+      ENVIRONMENT: ${{ vars.ENVIRONMENT_STAGING }}
+      RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
     steps:
       - name: Checkout Code
@@ -48,10 +42,31 @@ jobs:
       - name: Terraform Init
         run: terraform init
 
-      - name: Terraform Deploy Staging
-        if: github.ref_type != 'tag'
-        run: terraform apply -auto-approve
-
-      - name: Terraform Deploy Prod
+      - name: Setup Prod Vars
         if: github.ref_type == 'tag'
-        run: TF_VAR_domain_root=$DOMAIN_PROD TF_VAR_railway_project_id=$PROJECT_PROD TF_VAR_railway_environment_id=$ENVIRONMENT_PROD terraform apply -auto-approve
+        run: |
+          echo "DOMAIN=${{ vars.DOMAIN_PROD }}" >> $GITHUB_ENV
+          echo "PROJECT=${{ vars.PROJECT_PROD }}" >> $GITHUB_ENV
+          echo "ENVIRONMENT=${{ vars.ENVIRONMENT_PROD }}" >> $GITHUB_ENV
+
+      - name: Setup Terraform Vars
+        run: |
+          echo "TF_VAR_domain_root=$DOMAIN" >> $GITHUB_ENV
+          echo "TF_VAR_railway_project_id=$PROJECT" >> $GITHUB_ENV
+          echo "TF_VAR_railway_environment_id=$ENVIRONMENT" >> $GITHUB_ENV
+          echo "TF_VAR_railway_token=$RAILWAY_API_TOKEN" >> $GITHUB_ENV
+
+      - name: Apply Terraform
+        run:  terraform apply -auto-approve
+
+      - name: Install Railway
+        run: |
+          bash <(curl -fsSL railway.com/install.sh) -y
+          echo "$HOME/.railway/bin" >> $GITHUB_PATH
+
+      - name: Railway Redeploy
+        run: |
+          railway redeploy --json --project $PROJECT --environment $ENVIRONMENT -y --service "YP Manager API"
+          railway redeploy --json --project $PROJECT --environment $ENVIRONMENT -y --service "YP Manager UI"
+          railway redeploy --json --project $PROJECT --environment $ENVIRONMENT -y --service "YP Manager Docs"
+          railway redeploy --json --project $PROJECT --environment $ENVIRONMENT -y --service "nginx"
