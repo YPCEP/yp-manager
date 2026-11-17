@@ -28,7 +28,7 @@ async def file_contents():
 
     agent = Agent(
         model=get_ai_core().model,
-        instructions=await get_prompt("document-read"),
+        system_prompt=await get_prompt("document-read"),
     )
 
     files = await FileRepository().list_system(
