@@ -52,6 +52,8 @@ class RegistrationQueryModel(QueryModel):
     allows_ai: bool = False
     data_key: str | None = None
     data_values: list[str] | None = None
+    fuzzy_key: str | None = None
+    fuzzy_value: str | None = None
 
 
 class RegistrationSubscriberModel(BaseModel):
@@ -281,6 +283,11 @@ class RegistrationRepository(
                 stmt = stmt.where(
                     Registration.data[query.data_key].astext.in_(query.data_values)
                 )
+
+        if query.fuzzy_key and query.fuzzy_value:
+            stmt = stmt.where(
+                Registration.data[query.fuzzy_key].astext.op("%>")(query.fuzzy_value)
+            )
 
         async with self.session() as session:
             if query.search_term:

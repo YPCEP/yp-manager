@@ -2,6 +2,12 @@ import logging
 
 from app.config import Environment, settings
 from app.db.data_utils import DataUtils
+from app.db.repositories.file import (
+    FileContentsModel,
+    FileModel,
+    FileQueryModel,
+    FileRepository,
+)
 from app.db.repositories.kb import KBContentQueryModel, KnowledgeBaseRepository
 from app.db.repositories.preferences import PreferencesRepository
 from app.db.repositories.registration import RegistrationRepository
@@ -10,8 +16,7 @@ from app.exceptions import AppException
 from app.gql.contexts import DataLoaderContext
 from app.gql.schemas import schema
 from app.services.ai.task import AITaskService
-from app.services.files import FilesService
-from app.shared.ai import get_ai_core
+from app.shared.ai import AICore, get_ai_core
 from starlette.exceptions import HTTPException
 
 logger = logging.getLogger(__name__)
@@ -68,17 +73,31 @@ async def search_user_guide(query: str):
     return output
 
 
-async def search_files(ctx, query: str, limit: int = 10):
+async def search_files(ctx, query: str, limit: int = 5) -> list[FileContentsModel]:
     """
     Search the registration uploaded files semantically, given a query.
-    This is limited to 10 results by default, but can be set to a maximum of 20.
+    This is limited to 5 results by default, but can be set to a maximum of 10.
     """
+
     _dev_log(f"Files search: {query}")
 
-    if limit > 20:
-        limit = 20
+    if limit > 10:
+        limit = 10
 
-    return await FilesService(ctx.deps.token).search(query, limit)
+    embeddings = await AICore().create_embedding(query)
+
+    repo = FileRepository(ctx.deps.token)
+    files = await repo.list(
+        FileQueryModel(
+            embeddings=embeddings,
+            only_with_embeddings=True,
+            only_with_contents=True,
+            limit=limit,
+        )
+    )
+
+    # Strip out embeddings.
+    return [FileContentsModel(**file.model_dump()) for file in files]
 
 
 async def list_tasks(ctx) -> list[TaskModel]:
@@ -289,3 +308,13 @@ async def get_registration(ctx, id: str) -> dict | None:
     registration = result.data.get("registration")
 
     return registration
+
+
+async def get_registration_files(ctx, id: str) -> list[FileContentsModel]:
+    repo = FileRepository(ctx.deps.token)
+    files = await repo.list(
+        FileQueryModel(registration_ids=[id], only_with_contents=True)
+    )
+
+    # Strip out embeddings.
+    return [FileContentsModel(**file.model_dump()) for file in files]
