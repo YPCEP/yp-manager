@@ -180,7 +180,7 @@ async def list_registrations(
 ) -> dict:
     """
     List registrations. Use this to search for registrations based on various filters.
-    `only_assigned` limits to registrations with assignments (paired participants).
+    `only_assigned` limits to registrations assigned to the current user.
     `unassigned` limits to registrations without assignments.
     """
 

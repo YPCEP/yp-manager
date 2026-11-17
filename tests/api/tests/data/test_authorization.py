@@ -213,6 +213,38 @@ async def test_read_direct_assignment_by_id(direct_access_schema):
 
 
 @pytest.mark.asyncio
+async def test_only_assigned_filters_to_current_user(direct_access_schema):
+    """
+    Test that the assigned-only filter returns only registrations directly assigned to the
+    current user. It must exclude the user's own registration, even though that registration
+    is the parent of the assignment, and any unrelated registrations.
+    """
+
+    query = """
+        {
+         registrations(onlyAssigned: true) {
+          id
+         }
+        }
+    """
+    response = await direct_access_schema(query, {})
+    assert response.errors is None, "Could not list assigned registrations"
+
+    registrations = response.data.get("registrations", [])
+    ids = {registration["id"] for registration in registrations}
+
+    assert (
+        "direct_registration" in ids
+    ), "Directly assigned registration should be listed"
+    assert (
+        "tester_registration" not in ids
+    ), "The user's own registration should not be listed"
+    assert (
+        "unrelated_registration" not in ids
+    ), "Unrelated registrations should not be listed"
+
+
+@pytest.mark.asyncio
 async def test_group_leader_can_write_registration_data(group_access_schema):
     """
     Test that writable roles and group membership allow writing registration data.
