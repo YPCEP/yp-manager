@@ -67,11 +67,13 @@ const escapeCsvValue = (value: unknown): string => {
 
 const TableListSettings = <TData,>({
   tableId,
-  table
+  table,
+  onReset
 }: {
   tableId: string;
   table: Table<TData>;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [mousePosition, setMousePosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -160,7 +162,7 @@ const TableListSettings = <TData,>({
   const handleReset = () => {
     setResetConfirmOpen(false);
     table.reset();
-    table.resetSearchTerm(); // Custom property.
+    onReset?.();
   };
 
   return (
@@ -407,11 +409,13 @@ const ColumnFilter = <TData,>({ table, column }: { table: Table<TData>; column: 
 const TableListHeader = <TData,>({
   table,
   tableId,
-  defaultOrder
+  defaultOrder,
+  onReset
 }: {
   table: Table<TData>;
   tableId: string;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   return (
     <>
@@ -436,6 +440,7 @@ const TableListHeader = <TData,>({
                     table={table}
                     tableId={tableId}
                     defaultOrder={defaultOrder}
+                    onReset={onReset}
                   />
                 ) : (
                   <>
@@ -592,11 +597,13 @@ const TableListBody = <TData,>({ table }: { table: Table<TData> }) => {
 const TableListHeaderMobile = <TData,>({
   table,
   tableId,
-  defaultOrder
+  defaultOrder,
+  onReset
 }: {
   table: Table<TData>;
   tableId: string;
   defaultOrder?: string[];
+  onReset?: () => void;
 }) => {
   const headers = table.getHeaderGroups().at(0)?.headers;
 
@@ -677,6 +684,7 @@ const TableListHeaderMobile = <TData,>({
         table={table}
         tableId={tableId}
         defaultOrder={defaultOrder}
+        onReset={onReset}
       />
     </HStack>
   );
@@ -908,10 +916,6 @@ const TableList = <TData, TValue>({
     }
   });
 
-  // Custom property.
-  // TODO: Make cleaner.
-  table.resetSearchTerm = onReset;
-
   // Load stored state before applying defaults or saving, so restored visibility is not reset.
   useEffect(() => {
     const newState = storageGet<TableState>(tableStateKey(id));
@@ -998,6 +1002,7 @@ const TableList = <TData, TValue>({
                   table={table}
                   tableId={id}
                   defaultOrder={defaultCols}
+                  onReset={onReset}
                 />
                 <TableListBody table={table} />
               </div>
@@ -1007,6 +1012,7 @@ const TableList = <TData, TValue>({
                   table={table}
                   tableId={id}
                   defaultOrder={defaultCols}
+                  onReset={onReset}
                 />
                 <TableListBodyMobile table={table} />
               </>
