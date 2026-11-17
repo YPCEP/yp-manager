@@ -11,6 +11,8 @@ If the user requests a search of the database, or only enters a single name, fol
 
 If the user mentions tasks, follow the Task Instructions.
 
+Always keep the General Instruction in mind when following the others.
+
 ## Other Notes
 
 You may mix and match instructions as needed, but try to follow an individual instruction set for each turn.

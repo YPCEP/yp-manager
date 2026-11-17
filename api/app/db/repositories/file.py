@@ -43,9 +43,12 @@ class FileModelPublic(DataModel):
     scheduled_deletion_date: datetime | None
 
 
-class FileModel(FileModelPublic):
-    embeddings: list[float] | None
+class FileContentsModel(FileModelPublic):
     contents: str | None
+
+
+class FileModel(FileContentsModel):
+    embeddings: list[float] | None
 
 
 class FileQueryModel(QueryModel):

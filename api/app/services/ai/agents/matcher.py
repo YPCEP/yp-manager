@@ -5,7 +5,6 @@ from app.db.repositories.comment import (
     CommentQueryModel,
     CommentRepository,
 )
-from app.db.repositories.file import FileQueryModel, FileRepository
 from app.db.repositories.group import GroupModel, GroupRepository
 from app.db.repositories.match import MatchRepository
 from app.db.repositories.registration import (
@@ -14,8 +13,7 @@ from app.db.repositories.registration import (
     RegistrationRepository,
 )
 from app.db.repositories.role import RoleRepository
-from app.services.ai.tools import _dev_log, list_registrations, public_tool
-from app.shared.ai import AICore
+from app.services.ai.tools import _dev_log, public_tool
 from pydantic import BaseModel
 
 
@@ -180,75 +178,6 @@ async def field_fuzzy_search(
 
     candidate_profiles = []
     for candidate in candidates:
-        profile = Profile(
-            registration=candidate,
-            comments=comments_map.get(candidate.id, []),
-            groups=groups_map.get(candidate.id, []),
-        )
-        candidate_profiles.append(profile)
-
-    return SearchOutput(candidate_profiles=candidate_profiles)
-
-
-async def file_search(ctx, target_id: str, query: str):
-    _dev_log(f"File search tool called for {target_id}: {query}")
-
-    token = ctx.deps.token
-    reg_repo = RegistrationRepository(token)
-    comment_repo = CommentRepository(token)
-    group_repo = GroupRepository(token)
-
-    if not await reg_repo.allows_ai(target_id):
-        return SearchFailure(message="AI processing is disabled for this target.")
-
-    target_registration = await reg_repo.read(target_id)
-
-    role = await RoleRepository(token).read(target_registration.role_id)
-    match_roles = role.match_roles
-    if len(match_roles) == 0:
-        return SearchFailure(
-            message="The target's role does not specify candidate roles to search through."
-        )
-
-    target_groups = (await group_repo.list_by_registrations([target_id]))[0]
-
-    # Perform vector search and build candidate profiles.
-
-    # Build a list of all registration IDs with the given roles, group, and assignment status.
-    # TODO: Make this more efficient.
-    all_registrations = await reg_repo.list(
-        RegistrationQueryModel(
-            roles=match_roles,
-            groups=[g.id for g in target_groups],
-            unassigned=True,
-            allows_ai=True,
-        )
-    )
-
-    embeddings = await AICore().create_embedding(query)
-    files = await FileRepository(ctx.deps.token).list(
-        FileQueryModel(
-            embeddings=embeddings, registration_ids=[r.id for r in all_registrations]
-        )
-    )
-    if len(files) == 0:
-        return SearchFailure(message="No files found during vector search.")
-
-    candidate_ids = [file.registration_id for file in files]
-    registrations = await reg_repo.multi_read(candidate_ids)
-
-    comments = await comment_repo.list(
-        CommentQueryModel(registration_ids=candidate_ids)
-    )
-    comments_map = defaultdict(list)
-    for comment in comments:
-        comments_map[comment.registration_id].append(comment)
-
-    groups = await group_repo.list_by_registrations(candidate_ids)
-    groups_map = {candidate_ids[i]: groups for i, groups in enumerate(groups)}
-
-    candidate_profiles = []
-    for candidate in registrations:
         profile = Profile(
             registration=candidate,
             comments=comments_map.get(candidate.id, []),
