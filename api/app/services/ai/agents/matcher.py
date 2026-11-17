@@ -26,7 +26,6 @@ class Profile(BaseModel):
 
 
 class SearchOutput(BaseModel):
-    target_profile: Profile
     candidate_profiles: list[Profile]
 
 
@@ -83,15 +82,7 @@ async def keyword_search(
 
     combined_query = " | ".join(keywords)
 
-    target_comments = await comment_repo.list(
-        CommentQueryModel(registration_id=target_id)
-    )
     target_groups = (await group_repo.list_by_registrations([target_id]))[0]
-    target_profile = Profile(
-        registration=target_registration,
-        comments=target_comments,
-        groups=target_groups,
-    )
 
     # Find candidates and build profile models.
 
@@ -128,9 +119,7 @@ async def keyword_search(
             )
             candidate_profiles.append(profile)
 
-    return SearchOutput(
-        target_profile=target_profile, candidate_profiles=candidate_profiles
-    )
+    return SearchOutput(candidate_profiles=candidate_profiles)
 
 
 async def field_fuzzy_search(
@@ -158,15 +147,7 @@ async def field_fuzzy_search(
             message="The target's role does not specify candidate roles to search through."
         )
 
-    target_comments = await comment_repo.list(
-        CommentQueryModel(registration_id=target_id)
-    )
     target_groups = (await group_repo.list_by_registrations([target_id]))[0]
-    target_profile = Profile(
-        registration=target_registration,
-        comments=target_comments,
-        groups=target_groups,
-    )
 
     # Gather candidates and build profile models.
 
@@ -206,9 +187,7 @@ async def field_fuzzy_search(
         )
         candidate_profiles.append(profile)
 
-    return SearchOutput(
-        target_profile=target_profile, candidate_profiles=candidate_profiles
-    )
+    return SearchOutput(candidate_profiles=candidate_profiles)
 
 
 async def file_search(ctx, target_id: str, query: str):
@@ -231,15 +210,7 @@ async def file_search(ctx, target_id: str, query: str):
             message="The target's role does not specify candidate roles to search through."
         )
 
-    target_comments = await comment_repo.list(
-        CommentQueryModel(registration_id=target_id)
-    )
     target_groups = (await group_repo.list_by_registrations([target_id]))[0]
-    target_profile = Profile(
-        registration=target_registration,
-        comments=target_comments,
-        groups=target_groups,
-    )
 
     # Perform vector search and build candidate profiles.
 
@@ -285,9 +256,7 @@ async def file_search(ctx, target_id: str, query: str):
         )
         candidate_profiles.append(profile)
 
-    return SearchOutput(
-        target_profile=target_profile, candidate_profiles=candidate_profiles
-    )
+    return SearchOutput(candidate_profiles=candidate_profiles)
 
 
 @public_tool
