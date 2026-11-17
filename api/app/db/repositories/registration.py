@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, List
 
 from app.db.models import (
+    Assignment,
     Comment,
     CommentSubscription,
     Group,
@@ -310,14 +311,14 @@ class RegistrationRepository(
                     )
                 )
 
-            # Optional limit to users with assignments.
+            # Optional limit to users directly assigned to the current user.
             if query.only_assigned:
-                stmt = stmt.where(
-                    or_(
-                        Registration.assignments.any(),
-                        Registration.led_assignments.any(),
-                    )
+                assigned_registrations = (
+                    select(Assignment.child_id)
+                    .join(User, User.registration_id == Assignment.parent_id)
+                    .where(User.id == await self.utils.subject_id)
                 )
+                stmt = stmt.where(Registration.id.in_(assigned_registrations))
 
             # Optional limit to registrations with attached files.
             if query.only_with_files:
