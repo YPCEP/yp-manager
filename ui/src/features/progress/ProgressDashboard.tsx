@@ -172,9 +172,7 @@ const ProgressFeedCard = ({
   registration: RegistrationData;
   onLogActivity: (registration: RegistrationData, activity: ActivityData) => void;
 }) => {
-  const activities = registration.activities.toSorted(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
+  const activities = registration.activities.toSorted((a, b) => (a.type.sortOrder || 0) - (b.type.sortOrder || 0));
   const totalTasks = registration.tasks.length;
   // Count each completed activity type only once.
   const completedCount = new Set(
