@@ -9,7 +9,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Input } from "@/components/ui/input";
 import ShowByFeature from "@/components/utils/ShowByFeature";
 import { TopbarContext } from "@/features/navbar/Topbar";
-import { GetRegistrationActivitiesDocument, WriteActivityDataDocument } from "@/graphql";
+import { GetRegistrationActivitiesDocument, WriteActivityWithDetailsDocument } from "@/graphql";
 import { execMutation, execQuery } from "@/lib/graphql/client";
 import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
@@ -32,6 +32,7 @@ const ActivityLogger = ({
   existingActivity?: ActivityData;
 }) => {
   const [responseData, setResponseData] = useState<Record<string, string | undefined>>(existingActivity?.data || {});
+  const [noteContents, setNoteContents] = useState<string | undefined>(existingActivity?.notes);
 
   // Handle data update.
   const handleUpdate = (key: string, value: string) => {
@@ -51,9 +52,11 @@ const ActivityLogger = ({
     }
 
     const response = (
-      await execMutation(WriteActivityDataDocument, {
+      await execMutation(WriteActivityWithDetailsDocument, {
         activityId: existingActivity.id,
-        data: responseData
+        data: responseData,
+        notes: noteContents,
+        date: existingActivity.date // Preserve.
       })
     )?.activity as boolean | undefined;
 
@@ -84,12 +87,11 @@ const ActivityLogger = ({
             gap={4}
             className="text-center"
           >
-            <h1>{data?.name}</h1>
             <h2>
               {getFullName(registration)}
               {existingActivity && ` - ${new Date(existingActivity.date).toLocaleDateString()}`}
             </h2>
-            <small>All fields must be filled out. Partial responses will be saved and can be resumed later.</small>
+            <h1>{data?.name}</h1>
           </VStack>
           <HStack scrollY>
             <Card
@@ -97,7 +99,7 @@ const ActivityLogger = ({
               className="min-h-fit"
             >
               <CardContent>
-                <div className="grid lg:grid-cols-2 gap-8 ">
+                <div className="grid lg:grid-cols-2 gap-8">
                   <VStack gap={16}>
                     <VStack>
                       <h2 className="text-accent-dark">
@@ -122,13 +124,17 @@ const ActivityLogger = ({
                         );
                       })}
                     </VStack>
+                    <small>
+                      Activity will show as completed when all responses are answered. Partial responses are still
+                      saved.
+                    </small>
                     <HStack>
                       <Button
                         onClick={handleSave}
                         size="fill"
                         data-testid="save-activity-button"
                       >
-                        Save and log activity
+                        Save activity
                       </Button>
                       <Button
                         onClick={() => onComplete()} // TODO: This may invoke a network request.
@@ -136,28 +142,43 @@ const ActivityLogger = ({
                         variant="outline"
                         data-testid="discard-button"
                       >
-                        Discard and exit
+                        Discard changes
                       </Button>
                     </HStack>
                   </VStack>
-                  <VStack gap={16}>
-                    <h2 className="text-accent-dark">
-                      <b>Activity Description</b>
-                    </h2>
-                    <div className="markdown-container">
-                      <Markdown
-                        components={{
-                          // Open links in new tab.
-                          a: ({ children, ...props }) => {
-                            props.target = "_blank";
-                            props.rel = "noopener noreferrer";
-                            return <a {...props}>{children}</a>;
-                          }
+                  <VStack gap={32}>
+                    <VStack gap={16}>
+                      <h2 className="text-accent-dark">
+                        <b>Activity description</b>
+                      </h2>
+                      <div className="markdown-container">
+                        <Markdown
+                          components={{
+                            // Open links in new tab.
+                            a: ({ children, ...props }) => {
+                              props.target = "_blank";
+                              props.rel = "noopener noreferrer";
+                              return <a {...props}>{children}</a>;
+                            }
+                          }}
+                        >
+                          {data?.description}
+                        </Markdown>
+                      </div>
+                    </VStack>
+                    <VStack gap={16}>
+                      <h2 className="text-accent-dark">
+                        <b>Assigner notes</b>
+                      </h2>
+                      <textarea
+                        value={noteContents}
+                        onChange={(e) => {
+                          setNoteContents(e.target.value as string | undefined);
                         }}
-                      >
-                        {data?.description}
-                      </Markdown>
-                    </div>
+                        placeholder="Write notes here..."
+                        className="bg-muted rounded-md text-sm p-2 min-h-32"
+                      />
+                    </VStack>
                   </VStack>
                 </div>
               </CardContent>
