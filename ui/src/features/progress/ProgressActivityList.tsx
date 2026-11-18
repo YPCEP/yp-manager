@@ -21,12 +21,12 @@ import Markdown from "react-markdown";
 import { toast } from "react-toastify";
 
 const ActivityLogger = ({
-  registrationId,
+  registration,
   data,
   onComplete,
   existingActivity
 }: {
-  registrationId?: string;
+  registration?: RegistrationData;
   data?: ActivityTypeData;
   onComplete: () => void;
   existingActivity?: ActivityData;
@@ -46,7 +46,7 @@ const ActivityLogger = ({
   };
 
   const handleSave = async () => {
-    if (!data || !existingActivity || !registrationId) {
+    if (!data || !existingActivity || !registration) {
       return;
     }
 
@@ -68,70 +68,102 @@ const ActivityLogger = ({
 
   return (
     <>
-      <VStack height="100%">
-        <span className="text-2xl font-bold">{data?.name}</span>
-        <span className="text-sm">
-          All fields must be filled out. Partial responses will be saved and can be resumed later.
-        </span>
-        <Card
-          align="left"
-          className="min-h-fit"
+      <VStack
+        height="100%"
+        align="center"
+        scrollY
+      >
+        <VStack
+          grow
+          gap={16}
+          justify="center"
+          className="max-w-240"
+          scrollY
         >
-          <CardContent className="overflow-y-auto">
-            <div className="gap-8 flex flex-col-reverse lg:flex-row">
-              <VStack
-                gap={12}
-                className="lg:w-1/2"
-              >
-                <span className="text-lg font-bold text-accent-dark">Responses</span>
-                {data?.fields["fields"]?.map((name: string) => {
-                  return (
-                    <div
-                      key={name}
-                      data-testid="activity-field-container"
-                      data-field-name={name}
-                    >
-                      <span>{name}</span>
-                      <Input
-                        placeholder="Type here..."
-                        value={responseData[name] || ""}
-                        onChange={(e) => handleUpdate(name, e.target.value)}
-                        data-testid="activity-field"
-                      />
+          <VStack
+            gap={4}
+            className="text-center"
+          >
+            <h1>{data?.name}</h1>
+            <h2>
+              {getFullName(registration)}
+              {existingActivity && ` - ${new Date(existingActivity.date).toLocaleDateString()}`}
+            </h2>
+            <small>All fields must be filled out. Partial responses will be saved and can be resumed later.</small>
+          </VStack>
+          <HStack scrollY>
+            <Card
+              align="left"
+              className="min-h-fit"
+            >
+              <CardContent>
+                <div className="grid lg:grid-cols-2 gap-8 ">
+                  <VStack gap={16}>
+                    <VStack>
+                      <h2 className="text-accent-dark">
+                        <b>Responses</b>
+                      </h2>
+                      {data?.fields["fields"]?.map((name: string, i) => {
+                        return (
+                          <VStack
+                            key={name}
+                            data-testid="activity-field-container"
+                            data-field-name={name}
+                          >
+                            <span>{name}</span>
+                            <Input
+                              autoFocus={i == 0}
+                              placeholder="Type here..."
+                              value={responseData[name] || ""}
+                              onChange={(e) => handleUpdate(name, e.target.value)}
+                              data-testid="activity-field"
+                            />
+                          </VStack>
+                        );
+                      })}
+                    </VStack>
+                    <HStack>
+                      <Button
+                        onClick={handleSave}
+                        size="fill"
+                        data-testid="save-activity-button"
+                      >
+                        Save and log activity
+                      </Button>
+                      <Button
+                        onClick={() => onComplete()} // TODO: This may invoke a network request.
+                        size="fill"
+                        variant="outline"
+                        data-testid="discard-button"
+                      >
+                        Discard and exit
+                      </Button>
+                    </HStack>
+                  </VStack>
+                  <VStack gap={16}>
+                    <h2 className="text-accent-dark">
+                      <b>Activity Description</b>
+                    </h2>
+                    <div className="markdown-container">
+                      <Markdown
+                        components={{
+                          // Open links in new tab.
+                          a: ({ children, ...props }) => {
+                            props.target = "_blank";
+                            props.rel = "noopener noreferrer";
+                            return <a {...props}>{children}</a>;
+                          }
+                        }}
+                      >
+                        {data?.description}
+                      </Markdown>
                     </div>
-                  );
-                })}
-                <Button
-                  onClick={handleSave}
-                  size="sm"
-                  data-testid="save-activity-button"
-                >
-                  Save and Log Activity
-                </Button>
-              </VStack>
-              <VStack
-                gap={16}
-                className="lg:w-1/2"
-              >
-                <span className="text-lg font-bold text-accent-dark">Activity Description</span>
-                <div className="markdown-container">
-                  <Markdown
-                    components={{
-                      // Open links in new tab.
-                      a: ({ children, ...props }) => {
-                        props.target = "_blank";
-                        props.rel = "noopener noreferrer";
-                        return <a {...props}>{children}</a>;
-                      }
-                    }}
-                  >
-                    {data?.description}
-                  </Markdown>
+                  </VStack>
                 </div>
-              </VStack>
-            </div>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </HStack>
+        </VStack>
       </VStack>
     </>
   );
@@ -183,7 +215,7 @@ const ProgressActivityList = ({ registrationId }: { registrationId: string }) =>
       >
         {selectedActivity && registration && (
           <ActivityLogger
-            registrationId={registration.id}
+            registration={registration}
             data={registration.tasks.find((t) => t.id === selectedActivity.type.id)}
             existingActivity={selectedActivity}
             onComplete={handleCloseModal}

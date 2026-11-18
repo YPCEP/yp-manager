@@ -646,7 +646,7 @@ const ProgressDashboard = () => {
       >
         {loggerTarget && (
           <ActivityLogger
-            registrationId={loggerTarget.registration.id}
+            registration={loggerTarget.registration}
             data={loggerTarget.activity.type}
             existingActivity={loggerTarget.activity}
             onComplete={handleLogged}

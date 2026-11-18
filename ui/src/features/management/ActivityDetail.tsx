@@ -62,7 +62,7 @@ const ActivityDetail = ({ id }: { id: string }) => {
       >
         <ActivityLogger
           onComplete={() => setEditMode(false)}
-          registrationId={activityData?.assignedTo.id}
+          registration={activityData?.assignedTo}
           data={activityData?.type}
           existingActivity={activityData}
         />
