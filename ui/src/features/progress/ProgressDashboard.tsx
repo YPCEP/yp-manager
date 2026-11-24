@@ -385,11 +385,13 @@ required activities, and the AI dump lives at the bottom of the sheet.
 const LogActivityModal = ({
   registrations,
   open,
+  initialRegistrationId,
   onClose,
   onSelectPick
 }: {
   registrations: RegistrationData[];
   open: boolean;
+  initialRegistrationId?: string;
   onClose: () => void;
   onSelectPick: (pick: ActivityPick) => void;
 }) => {
@@ -397,12 +399,12 @@ const LogActivityModal = ({
   const [dump, setDump] = useState("");
 
   useEffect(() => {
-    // Reset the sheet whenever it is reopened.
+    // Reset the sheet whenever it is reopened, pre-selecting the requested assignee.
     if (open) {
-      setSelectedId(undefined);
+      setSelectedId(initialRegistrationId);
       setDump("");
     }
-  }, [open]);
+  }, [open, initialRegistrationId]);
 
   const registration = registrations.find((registration) => registration.id === selectedId);
   const pending = registration ? getPendingTasks(registration) : [];
@@ -433,7 +435,10 @@ const LogActivityModal = ({
             <h2>Log activity</h2>
           </VStack>
 
-          <VStack scrollY>
+          <VStack
+            scrollY
+            gap={32}
+          >
             <HStack
               wrap
               align="center"
@@ -543,8 +548,9 @@ const ProgressDashboard = () => {
   const [registrations, setRegistrations] = useState<RegistrationData[] | undefined>();
   const [search, setSearch] = useState("");
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [pickerRegistrationId, setPickerRegistrationId] = useState<string | undefined>();
   const [loggerTarget, setLoggerTarget] = useState<
-    { registration: RegistrationData; activity: ActivityData } | undefined
+    { registration: RegistrationData; activity: ActivityData; fromPicker: boolean } | undefined
   >();
   const creating = useRef(false);
   const self = useContext(UserContext).self;
@@ -584,15 +590,15 @@ const ProgressDashboard = () => {
 
   const picks = useMemo(() => buildActivityPicks(filteredRegistrations), [filteredRegistrations]);
 
-  const openLogger = (registration: RegistrationData, activity: ActivityData) => {
+  const openLogger = (registration: RegistrationData, activity: ActivityData, fromPicker = false) => {
     setAddModalOpen(false);
-    setLoggerTarget({ registration, activity });
+    setLoggerTarget({ registration, activity, fromPicker });
   };
 
-  const openPick = async (pick: ActivityPick) => {
+  const openPick = async (pick: ActivityPick, fromPicker = false) => {
     // Existing incomplete activities can be logged directly.
     if (pick.activity) {
-      openLogger(pick.registration, pick.activity);
+      openLogger(pick.registration, pick.activity, fromPicker);
       return;
     }
 
@@ -618,14 +624,18 @@ const ProgressDashboard = () => {
       }
 
       // Build the activity locally; the feed refetches once logging completes.
-      openLogger(pick.registration, {
-        id: activityId,
-        date: new Date().toISOString(),
-        assignedTo: pick.registration,
-        assignedBy: self?.registration ?? pick.registration,
-        type: pick.task,
-        data: {}
-      });
+      openLogger(
+        pick.registration,
+        {
+          id: activityId,
+          date: new Date().toISOString(),
+          assignedTo: pick.registration,
+          assignedBy: self?.registration ?? pick.registration,
+          type: pick.task,
+          data: {}
+        },
+        fromPicker
+      );
     } finally {
       creating.current = false;
     }
@@ -634,6 +644,30 @@ const ProgressDashboard = () => {
   const handleLogged = () => {
     setLoggerTarget(undefined);
     fetchData();
+  };
+
+  const handleChangeType = () => {
+    // Return to the picker with the same assignee selected.
+    const registrationId = loggerTarget?.registration.id;
+    setLoggerTarget(undefined);
+    setPickerRegistrationId(registrationId);
+    setAddModalOpen(true);
+  };
+
+  const handleOpenPicker = () => {
+    setPickerRegistrationId(undefined);
+    setAddModalOpen(true);
+  };
+
+  const handleDiscard = () => {
+    // Discarding on picker returns to type selector.
+    if (loggerTarget.fromPicker) {
+      handleChangeType();
+      return;
+    }
+
+    setLoggerTarget(undefined);
+    setAddModalOpen(false);
   };
 
   return (
@@ -648,6 +682,8 @@ const ProgressDashboard = () => {
             data={loggerTarget.activity.type}
             existingActivity={loggerTarget.activity}
             onComplete={handleLogged}
+            onDiscard={handleDiscard}
+            onChangeType={loggerTarget.fromPicker ? handleChangeType : undefined}
           />
         )}
       </Modal>
@@ -655,8 +691,9 @@ const ProgressDashboard = () => {
       <LogActivityModal
         registrations={registrations ?? []}
         open={addModalOpen}
+        initialRegistrationId={pickerRegistrationId}
         onClose={() => setAddModalOpen(false)}
-        onSelectPick={openPick}
+        onSelectPick={(pick) => openPick(pick, true)}
       />
 
       <div className="main-content pb-0!">
@@ -717,7 +754,7 @@ const ProgressDashboard = () => {
             <div>
               <AddActivityPanel
                 picks={picks}
-                onOpenModal={() => setAddModalOpen(true)}
+                onOpenModal={handleOpenPicker}
                 onQuickPick={openPick}
               />
             </div>

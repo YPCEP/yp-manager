@@ -24,11 +24,15 @@ const ActivityLogger = ({
   registration,
   data,
   onComplete,
+  onDiscard,
+  onChangeType,
   existingActivity
 }: {
   registration?: RegistrationData;
   data?: ActivityTypeData;
   onComplete: () => void;
+  onDiscard?: () => void;
+  onChangeType?: () => void;
   existingActivity?: ActivityData;
 }) => {
   const [responseData, setResponseData] = useState<Record<string, string | undefined>>(existingActivity?.data || {});
@@ -86,12 +90,22 @@ const ActivityLogger = ({
           <VStack
             gap={4}
             className="text-center"
+            align="center"
           >
             <h2>
               {getFullName(registration)}
               {existingActivity && ` - ${new Date(existingActivity.date).toLocaleDateString()}`}
             </h2>
             <h1>{data?.name}</h1>
+            {onChangeType && (
+              <Button
+                size="sm"
+                variant="invisible"
+                onClick={() => onChangeType()}
+              >
+                <u> Change activity type</u>
+              </Button>
+            )}
           </VStack>
           <HStack scrollY>
             <Card
@@ -137,7 +151,7 @@ const ActivityLogger = ({
                         Save activity
                       </Button>
                       <Button
-                        onClick={() => onComplete()} // TODO: This may invoke a network request.
+                        onClick={() => onDiscard?.()}
                         size="fill"
                         variant="outline"
                         data-testid="discard-button"
