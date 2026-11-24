@@ -407,7 +407,7 @@ const LogActivityModal = ({
   }, [open, initialRegistrationId]);
 
   const registration = registrations.find((registration) => registration.id === selectedId);
-  const pending = registration ? getPendingTasks(registration) : [];
+  const required = registration ? getRequiredTasks(registration) : [];
 
   const handleLogWithAi = () => {
     // The AI logging endpoint is not implemented yet, so this only acknowledges the dump.
@@ -483,22 +483,26 @@ const LogActivityModal = ({
 
             {registration && (
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
-                {pending.length ? (
-                  pending.map((task, i) => (
-                    <Button
-                      key={`${registration.id}_${task.id}`}
-                      variant={i == 0 ? "secondary" : "outline"}
-                      onClick={() =>
-                        onSelectPick({
-                          registration: registration,
-                          task,
-                          activity: getActivityForTask(registration, task.id)
-                        })
-                      }
-                    >
-                      <span className="truncate text-sm">{task.name}</span>
-                    </Button>
-                  ))
+                {required.length ? (
+                  required.map((task) => {
+                    const activity = getActivityForTask(registration, task.id);
+                    const isComplete = activity && isActivityComplete(activity);
+                    return (
+                      <Button
+                        key={`${registration.id}_${task.id}`}
+                        variant={activity ? (isComplete ? "success" : "warning") : "outline"}
+                        onClick={() =>
+                          onSelectPick({
+                            registration,
+                            task,
+                            activity
+                          })
+                        }
+                      >
+                        <span className="truncate text-sm">{task.name}</span>
+                      </Button>
+                    );
+                  })
                 ) : (
                   <small className="text-muted-foreground">This assignee has no required activities right now.</small>
                 )}
@@ -765,4 +769,4 @@ const ProgressDashboard = () => {
   );
 };
 
-export { ProgressDashboard };
+export { isActivityComplete, ProgressDashboard };

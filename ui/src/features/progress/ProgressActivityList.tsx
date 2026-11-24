@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ShowByFeature from "@/components/utils/ShowByFeature";
 import { TopbarContext } from "@/features/navbar/Topbar";
 import { GetRegistrationActivitiesDocument, WriteActivityWithDetailsDocument } from "@/graphql";
@@ -96,7 +97,20 @@ const ActivityLogger = ({
               {getFullName(registration)}
               {existingActivity && ` - ${new Date(existingActivity.date).toLocaleDateString()}`}
             </h2>
-            <h1>{data?.name}</h1>
+            <h1>
+              {data?.name}
+              {existingActivity && (
+                <Tooltip>
+                  {"\t"}
+                  <TooltipTrigger>
+                    <Badge variant="warning">
+                      <span className="text-lg">Duplicate</span>
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>This activity has already been started or completed</TooltipContent>
+                </Tooltip>
+              )}
+            </h1>
             {onChangeType && (
               <Button
                 size="sm"
