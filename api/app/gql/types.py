@@ -50,6 +50,10 @@ class RoleData:
     name: str
     flags: list[str]
 
+    # Read-only safety flags. These are only changed directly in the database.
+    protected: bool
+    locked: bool
+
     # Private internal fields that are resolved with methods after authorization
     can_read_ids_intern: strawberry.Private[list[str]]
     can_write_ids_intern: strawberry.Private[list[str]]

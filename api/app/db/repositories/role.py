@@ -10,6 +10,10 @@ class RoleModel(DataModel):
     name: str
     flags: list[str]
 
+    # Safety flags are read-only through the API and only changed in the database.
+    protected: bool = False
+    locked: bool = False
+
     # Aliases for private gql fields.
     can_read_ids: list[str] = Field(serialization_alias="can_read_ids_intern")
     can_write_ids: list[str] = Field(serialization_alias="can_write_ids_intern")

@@ -235,6 +235,8 @@ type RoleData {
   id: String!
   name: String!
   flags: [String!]!
+  protected: Boolean!
+  locked: Boolean!
   canReadIds: [String!]!
   canWriteIds: [String!]!
   features: [String!]!
