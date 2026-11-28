@@ -12,6 +12,7 @@ from app.gql.mutations import (
     InvitationMutation,
     PersonMutation,
     RegistrationMutation,
+    RoleMutation,
 )
 from app.gql.queries import (
     activity_list_resolver,
@@ -107,6 +108,10 @@ class Mutation:
     @strawberry.field()
     async def invitation(self) -> InvitationMutation:
         return InvitationMutation()
+
+    @strawberry.field()
+    async def role(self) -> RoleMutation:
+        return RoleMutation()
 
 
 class MaskErrors(SchemaExtension):

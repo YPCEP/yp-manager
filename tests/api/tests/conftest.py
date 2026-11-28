@@ -409,6 +409,34 @@ async def group_config_schema_fixture(schema):
         await session.commit()
 
 
+@pytest_asyncio.fixture(name="role_config_schema")
+async def role_config_schema_fixture(schema):
+    """
+    Create a schema handle for a role that can manage roles but has no data access.
+    """
+
+    async with DBCore().session() as session:
+        role = Role(
+            id="role_config_only",
+            name="Role Config Only",
+            flags=[],
+            can_read_ids=[],
+            can_write_ids=[],
+            features=["role_config"],
+        )
+        role = await session.merge(role)
+        await session.commit()
+
+        await proxy(schema, "role_config_only")
+
+        yield schema
+
+        await proxy(schema, "admin")
+
+        await session.delete(role)
+        await session.commit()
+
+
 @pytest_asyncio.fixture(name="no_features_schema")
 async def no_features_schema_fixture(schema):
     """

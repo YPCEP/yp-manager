@@ -442,6 +442,16 @@ class RegistrationRepository(
                     )
 
             if data.role:
+                # Users must not be able to change their own role, to prevent lockout.
+                if data.role != db_registration.role_id:
+                    own_registration_id = await session.scalar(
+                        select(User.registration_id).where(
+                            User.id == await self.utils.subject_id
+                        )
+                    )
+                    if data.id == own_registration_id:
+                        raise ForbiddenError("You cannot change your own role.")
+
                 writable_roles = await self.utils.writable_roles
                 if data.role in writable_roles:
                     db_registration.role_id = data.role

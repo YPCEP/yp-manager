@@ -1,13 +1,13 @@
 -- Roles
-INSERT INTO role (id, name, can_read_ids, can_write_ids, features, flags) VALUES
-('user', 'Base user', '{}', '{}', '{}', '{}'),
-('youngprofessional', 'Young Professional', '{}', '{}', '{}', '{assignment_child,activity_child}'),
-('mentor', 'Mentor', '{}', '{}', '{}', '{assignment_target,activity_target}'),
-('coach', 'Coach and Mentor', '{"mentor", "youngprofessional"}', '{}', '{managepanel,activity_management,assignment_management}', '{assignment_target,activity_target}'),
-('regionspecialist', 'Region Specialist', '{"coach", "mentor", "youngprofessional"}', '{"coach", "mentor", "youngprofessional"}', '{managepanel,assignment_management,activity_management,pending_review}', '{assignment_target,activity_target}'),
-('regionfacilitator', 'Region Facilitator', '{"coach", "mentor", "youngprofessional"}', '{"coach", "mentor", "youngprofessional"}', '{managepanel,assignment_management,activity_management,pending_review}', '{assignment_target,activity_target}'),
-('programleader', 'Program Leader', '{"regionspecialist", "coach", "mentor", "youngprofessional"}', '{"regionspecialist", "coach", "mentor", "youngprofessional"}', '{allgroups,groups,managepanel,adminpanel,assignment_management,activity_management,email,pending_review}', '{assignment_target,activity_target}'),
-('admin', 'Admin', '{"admin", "programleader", "regionspecialist", "coach", "mentor", "youngprofessional"}', '{"admin", "programleader", "regionspecialist", "coach", "mentor", "youngprofessional"}', '{create_registration,allgroups,groups,proxy,managepanel,adminpanel,assignment_management,activity_management,group_config,email,pending_review,chat_admin}', '{assignment_target,activity_target}');
+INSERT INTO role (id, name, can_read_ids, can_write_ids, features, flags, protected, locked) VALUES
+('user', 'Base user', '{}', '{}', '{}', '{}', true, false),
+('youngprofessional', 'Young Professional', '{}', '{}', '{}', '{assignment_child,activity_child}', true, false),
+('mentor', 'Mentor', '{}', '{}', '{}', '{assignment_target,activity_target}', true, false),
+('coach', 'Coach and Mentor', '{"mentor", "youngprofessional"}', '{}', '{managepanel,activity_management,assignment_management}', '{assignment_target,activity_target}', true, false),
+('regionspecialist', 'Region Specialist', '{"coach", "mentor", "youngprofessional"}', '{"coach", "mentor", "youngprofessional"}', '{managepanel,assignment_management,activity_management,pending_review}', '{assignment_target,activity_target}', true, false),
+('regionfacilitator', 'Region Facilitator', '{"coach", "mentor", "youngprofessional"}', '{"coach", "mentor", "youngprofessional"}', '{managepanel,assignment_management,activity_management,pending_review}', '{assignment_target,activity_target}', true, false),
+('programleader', 'Program Leader', '{"regionspecialist", "coach", "mentor", "youngprofessional"}', '{"regionspecialist", "coach", "mentor", "youngprofessional"}', '{allgroups,groups,managepanel,adminpanel,assignment_management,activity_management,email,pending_review}', '{assignment_target,activity_target}', true, false),
+('admin', 'Admin', '{"admin", "programleader", "regionspecialist", "coach", "mentor", "youngprofessional"}', '{"admin", "programleader", "regionspecialist", "coach", "mentor", "youngprofessional"}', '{create_registration,allgroups,groups,proxy,managepanel,adminpanel,assignment_management,activity_management,group_config,email,pending_review,chat_admin,role_config}', '{assignment_target,activity_target}', true, true);
 
 -- Default users
 INSERT INTO registration (id, role_id, data, status) VALUES

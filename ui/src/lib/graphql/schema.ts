@@ -2,10 +2,12 @@ export interface RoleData {
     id: string;
     name: string;
     flags: string[];
+    protected: boolean;
+    locked: boolean;
     canReadIds: string[];
     canWriteIds: string[];
     features: string[];
-    match_roles: string[];
+    matchRoles: string[];
     count: number;
 }
 

@@ -19,7 +19,11 @@ async def _is_role_own(info: strawberry.Info, check_role: str):
     """
     Utility to check if the current user has the given role.
     The check is true if either the proxy role OR the true role matches.
+    Users with the role_config feature can see every role's private fields.
     """
+    if await info.context.check_feature("role_config", error_on_fail=False):
+        return True
+
     own_role = await info.context.subject_role
     own_true_role = await info.context.subject_true_role
     return check_role == own_role or check_role == own_true_role
@@ -49,6 +53,10 @@ class RoleData:
     id: str
     name: str
     flags: list[str]
+
+    # Read-only safety flags. These are only changed directly in the database.
+    protected: bool
+    locked: bool
 
     # Private internal fields that are resolved with methods after authorization
     can_read_ids_intern: strawberry.Private[list[str]]

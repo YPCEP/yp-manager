@@ -143,6 +143,67 @@ query RoleListQuery {
     }
 }
 
+fragment AdminRoleFields on RoleData {
+    id
+    name
+    flags
+    canReadIds
+    canWriteIds
+    features
+    matchRoles
+    protected
+    locked
+    count
+}
+
+query AdminRoleListQuery {
+    roles {
+        ...AdminRoleFields
+    }
+}
+
+mutation CreateRole($name: String!) {
+    role {
+        create(role: { name: $name })
+    }
+}
+
+mutation WriteRole(
+    $id: String!
+    $name: String
+    $flags: [String!]
+    $canReadIds: [String!]
+    $canWriteIds: [String!]
+    $features: [String!]
+    $matchRoles: [String!]
+) {
+    role {
+        write(
+            role: {
+                id: $id
+                name: $name
+                flags: $flags
+                canReadIds: $canReadIds
+                canWriteIds: $canWriteIds
+                features: $features
+                matchRoles: $matchRoles
+            }
+        )
+    }
+}
+
+mutation DeleteRole($id: String!) {
+    role {
+        delete(role: { id: $id })
+    }
+}
+
+mutation MergeRole($sourceId: String!, $targetId: String!) {
+    role {
+        merge(sourceId: $sourceId, targetId: $targetId)
+    }
+}
+
 mutation UpdateActivityTypeOrder($ids: [String!]!) {
     activityType {
         updateOrder(ids: $ids)
