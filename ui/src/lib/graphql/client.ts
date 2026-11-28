@@ -16,7 +16,7 @@ Result type for GraphQL queries. Fields are accessed and cast by callers.
 export type GraphQLResult = Record<string, unknown>;
 
 // Handle a GraphQL request failure by reporting it and notifying the user.
-const handleRequestError = (error: unknown, forbiddenMessage: string, actionMessage: string) => {
+const handleRequestError = (error: unknown, forbiddenMessage: string) => {
     posthog.captureException(error);
 
     const message = error instanceof Error ? error.message : String(error);
@@ -33,7 +33,7 @@ const handleRequestError = (error: unknown, forbiddenMessage: string, actionMess
         toast.error(forbiddenMessage);
         return;
     }
-    toast.error(actionMessage, { toastId: dedupeKey });
+    toast.error(message, { toastId: dedupeKey });
 };
 
 async function execQuery<TData extends GraphQLResult, TVariables extends OperationVariables>(
@@ -61,7 +61,7 @@ async function execQuery(
 
         return result.data as GraphQLResult;
     } catch (error) {
-        handleRequestError(error, "You are not permitted to view that resource.", "An internal error occurred.");
+        handleRequestError(error, "You are not permitted to view that resource.");
         return;
     }
 }
@@ -85,11 +85,7 @@ async function execMutation(
 
         return result.data as GraphQLResult;
     } catch (error) {
-        handleRequestError(
-            error,
-            "You are not permitted to perform that action.",
-            "An internal error occurred and your action was not performed"
-        );
+        handleRequestError(error, "You are not permitted to perform that action.");
         return;
     }
 }
