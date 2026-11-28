@@ -10,7 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ShowByFeature from "@/components/utils/ShowByFeature";
 import { TopbarContext } from "@/features/navbar/Topbar";
-import { GetRegistrationActivitiesDocument, WriteActivityWithDetailsDocument } from "@/graphql";
+import {
+  CreateActivityForRegistrationDocument,
+  GetRegistrationActivitiesDocument,
+  WriteActivityWithDetailsDocument
+} from "@/graphql";
 import { execMutation, execQuery } from "@/lib/graphql/client";
 import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
@@ -24,6 +28,7 @@ import { toast } from "react-toastify";
 const ActivityLogger = ({
   registration,
   data,
+  assignedById,
   onComplete,
   onDiscard,
   onChangeType,
@@ -31,6 +36,7 @@ const ActivityLogger = ({
 }: {
   registration?: RegistrationData;
   data?: ActivityTypeData;
+  assignedById?: string;
   onComplete: () => void;
   onDiscard?: () => void;
   onChangeType?: () => void;
@@ -52,16 +58,36 @@ const ActivityLogger = ({
   };
 
   const handleSave = async () => {
-    if (!data || !existingActivity || !registration) {
+    if (!data || !registration) {
       return;
+    }
+
+    const now = new Date().toISOString();
+
+    // Create the activity on the first save so discarded drafts leave no record.
+    let activityId = existingActivity?.id;
+    if (!activityId) {
+      const created = await execMutation(CreateActivityForRegistrationDocument, {
+        typeId: data.id,
+        assignedToId: registration.id,
+        assignedById: assignedById,
+        date: now,
+        notes: ""
+      });
+      activityId = created?.activity?.create ?? undefined;
+
+      if (!activityId) {
+        toast.error("Failed to log activity. Do you have permission?");
+        return;
+      }
     }
 
     const response = (
       await execMutation(WriteActivityWithDetailsDocument, {
-        activityId: existingActivity.id,
+        activityId,
         data: responseData,
         notes: noteContents,
-        date: existingActivity.date // Preserve.
+        date: existingActivity?.date ?? now
       })
     )?.activity as boolean | undefined;
 

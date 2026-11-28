@@ -13,15 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TopbarContext } from "@/features/navbar/Topbar";
 import { ActivityLogger } from "@/features/progress/ProgressActivityList";
-import { CreateActivityForRegistrationDocument, ProgressRegistrationsDocument } from "@/graphql";
+import { ProgressRegistrationsDocument } from "@/graphql";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { execMutation, execQuery } from "@/lib/graphql/client";
+import { execQuery } from "@/lib/graphql/client";
 import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
 import { getFullName, getProfilePhoto } from "@/lib/registrations";
 import { Check, ChevronRight, CircleDashed, Clock, MoreVertical, Plus, Search, Sparkles, User } from "lucide-react";
 import Link from "next/link";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 
 /**
@@ -554,9 +554,8 @@ const ProgressDashboard = () => {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [pickerRegistrationId, setPickerRegistrationId] = useState<string | undefined>();
   const [loggerTarget, setLoggerTarget] = useState<
-    { registration: RegistrationData; activity: ActivityData; fromPicker: boolean } | undefined
+    { registration: RegistrationData; task: ActivityTypeData; activity?: ActivityData; fromPicker: boolean } | undefined
   >();
-  const creating = useRef(false);
   const self = useContext(UserContext).self;
 
   const fetchData = async () => {
@@ -594,55 +593,19 @@ const ProgressDashboard = () => {
 
   const picks = useMemo(() => buildActivityPicks(filteredRegistrations), [filteredRegistrations]);
 
-  const openLogger = (registration: RegistrationData, activity: ActivityData, fromPicker = false) => {
+  const openLogger = (
+    registration: RegistrationData,
+    task: ActivityTypeData,
+    activity: ActivityData | undefined,
+    fromPicker = false
+  ) => {
     setAddModalOpen(false);
-    setLoggerTarget({ registration, activity, fromPicker });
+    setLoggerTarget({ registration, task, activity, fromPicker });
   };
 
-  const openPick = async (pick: ActivityPick, fromPicker = false) => {
-    // Existing incomplete activities can be logged directly.
-    if (pick.activity) {
-      openLogger(pick.registration, pick.activity, fromPicker);
-      return;
-    }
-
-    if (creating.current) {
-      return;
-    }
-
-    // The task has not been assigned yet, so create the activity before logging it.
-    creating.current = true;
-    try {
-      const result = await execMutation(CreateActivityForRegistrationDocument, {
-        typeId: pick.task.id,
-        assignedToId: pick.registration.id,
-        assignedById: self?.registration.id,
-        date: new Date().toISOString(),
-        notes: ""
-      });
-      const activityId = result?.activity?.create;
-
-      if (!activityId) {
-        toast.error("Could not start that activity.");
-        return;
-      }
-
-      // Build the activity locally; the feed refetches once logging completes.
-      openLogger(
-        pick.registration,
-        {
-          id: activityId,
-          date: new Date().toISOString(),
-          assignedTo: pick.registration,
-          assignedBy: self?.registration ?? pick.registration,
-          type: pick.task,
-          data: {}
-        },
-        fromPicker
-      );
-    } finally {
-      creating.current = false;
-    }
+  const openPick = (pick: ActivityPick, fromPicker = false) => {
+    // The activity is only created when the logger is saved, so opening the logger is safe.
+    openLogger(pick.registration, pick.task, pick.activity, fromPicker);
   };
 
   const handleLogged = () => {
@@ -665,7 +628,7 @@ const ProgressDashboard = () => {
 
   const handleDiscard = () => {
     // Discarding on picker returns to type selector.
-    if (loggerTarget.fromPicker) {
+    if (loggerTarget?.fromPicker) {
       handleChangeType();
       return;
     }
@@ -683,7 +646,8 @@ const ProgressDashboard = () => {
         {loggerTarget && (
           <ActivityLogger
             registration={loggerTarget.registration}
-            data={loggerTarget.activity.type}
+            data={loggerTarget.task}
+            assignedById={self?.registration.id}
             existingActivity={loggerTarget.activity}
             onComplete={handleLogged}
             onDiscard={handleDiscard}
@@ -737,7 +701,7 @@ const ProgressDashboard = () => {
                       <ProgressFeedCard
                         key={registration.id}
                         registration={registration}
-                        onLogActivity={openLogger}
+                        onLogActivity={(registration, activity) => openLogger(registration, activity.type, activity)}
                       />
                     ))
                   ) : (
