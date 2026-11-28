@@ -640,18 +640,18 @@ const ProgressDashboard = () => {
   return (
     <>
       <Modal
-        open={Boolean(loggerTarget)}
+        open={!!loggerTarget}
         onClose={() => setLoggerTarget(undefined)}
       >
         {loggerTarget && (
           <ActivityLogger
-            registration={loggerTarget.registration}
-            data={loggerTarget.task}
+            registration={loggerTarget?.registration}
+            data={loggerTarget?.task}
             assignedById={self?.registration.id}
-            existingActivity={loggerTarget.activity}
+            existingActivity={loggerTarget?.activity}
             onComplete={handleLogged}
             onDiscard={handleDiscard}
-            onChangeType={loggerTarget.fromPicker ? handleChangeType : undefined}
+            onChangeType={loggerTarget?.fromPicker ? handleChangeType : undefined}
           />
         )}
       </Modal>
