@@ -135,24 +135,9 @@ It builds the Sphinx documentation with `sphinx-build docs/source _build` and up
 
 Deployment is managed by Terraform, kept in the separate
 [`YPCEP/tf-yp-manager`](https://github.com/YPCEP/tf-yp-manager) repository.
-The `terraform.yml` workflow checks out that repository, authenticates to Google Cloud using workload identity
-federation, and applies the configuration:
-
-- A push to `main` deploys the staging environment.
-- A push of a `v*` tag deploys the production environment.
-- The workflow can also be run manually from the Actions UI.
-
-Terraform provisions the Railway project (nginx, UI, API, and docs services), the custom domains, and each service's
-environment variables.
-Sensitive values are read from Google Cloud Secret Manager, and non-sensitive configuration from Google Cloud Parameter
-Manager.
-The application runs on Railway, stores uploads in a Backblaze B2 (S3-compatible) bucket, and uses a Postgres (pgvector)
-database.
-
-Deploying requires the following repository configuration, managed by the team:
-the `RAILWAY_TOKEN` and `GH_PAT` secrets, the `GCP_SERVICE_ACCOUNT` and `WORKLOAD_IDENTITY_PROVIDER` variables for
-authentication, and the `PROJECT_STAGING`, `ENVIRONMENT_STAGING`, `PROJECT_PROD`, and `ENVIRONMENT_PROD` variables.
-Optional `DOMAIN_STAGING` and `DOMAIN_PROD` variables override the default domains.
+It ensures that:
+- Pushes to `main` deploy the production environment.
+- Pushes to `staging` deploy the staging environment.
 
 ## Documentation
 
