@@ -9,6 +9,7 @@ import { useContext, useEffect } from "react";
 import { ActivityTypeCreator, ReorderableActivityList } from "./ActivityTypeList";
 import { AIConversations } from "./AIConversations";
 import { GroupCreator, GroupListTable } from "./GroupList";
+import { RoleList } from "./RoleList";
 
 const GroupsTab = () => {
   return (
@@ -37,6 +38,10 @@ const ConversationsTab = () => {
   return <AIConversations />;
 };
 
+const RolesTab = () => {
+  return <RoleList />;
+};
+
 const AdminDashboard = ({ tab }: { tab?: string }) => {
   const topbar = useContext(TopbarContext);
   const router = useRouter();
@@ -51,7 +56,8 @@ const AdminDashboard = ({ tab }: { tab?: string }) => {
     const tabNames: Record<string, string> = {
       groups: "Groups",
       "activity-types": "Activity Types",
-      conversations: "AI Conversations"
+      conversations: "AI Conversations",
+      roles: "Roles"
     };
 
     topbar.setPaths([{ name: "Admin", url: "/admin" }, { name: tabNames[activeTab] || "Groups" }]);
@@ -84,11 +90,27 @@ const AdminDashboard = ({ tab }: { tab?: string }) => {
               AI Conversations
             </TabsTrigger>
           </ShowByFeature>
+          <ShowByFeature feature="role_config">
+            <TabsTrigger
+              value="roles"
+              variant="underline"
+            >
+              Roles
+            </TabsTrigger>
+          </ShowByFeature>
         </TabsList>
       </Tabs>
 
       {activeTab === "groups" && <GroupsTab />}
       {activeTab === "activity-types" && <ActivityTypesTab />}
+      {activeTab === "roles" && (
+        <ShowByFeature
+          feature="role_config"
+          error="You do not have access to role management."
+        >
+          <RolesTab />
+        </ShowByFeature>
+      )}
       {activeTab === "conversations" && (
         // Add guard here so error toast is only triggered when the tab is active.
         <ShowByFeature
