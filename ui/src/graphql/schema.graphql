@@ -150,6 +150,7 @@ type Mutation {
   activity: ActivityMutation!
   activityType: ActivityTypeMutation!
   invitation: InvitationMutation!
+  role: RoleMutation!
 }
 
 type PendingInvitationData {
@@ -242,4 +243,21 @@ type RoleData {
   features: [String!]!
   matchRoles: [String!]!
   count: Int!
+}
+
+input RoleInput {
+  id: String = null
+  name: String = null
+  flags: [String!] = null
+  canReadIds: [String!] = null
+  canWriteIds: [String!] = null
+  features: [String!] = null
+  matchRoles: [String!] = null
+}
+
+type RoleMutation {
+  create(role: RoleInput!): String!
+  write(role: RoleInput!): Boolean!
+  delete(role: RoleInput!): Boolean!
+  merge(sourceId: String!, targetId: String!): Boolean!
 }

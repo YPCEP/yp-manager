@@ -10,6 +10,7 @@ from app.db.repositories.registration import (
     RegistrationRepository,
     RegistrationUpdateModel,
 )
+from app.db.repositories.role import RoleRepository
 from app.db.repositories.user import UserRepository
 from strawberry.scalars import JSON
 
@@ -20,9 +21,11 @@ class RoleInput:
 
     id: str | None = None
     name: str | None = None
+    flags: list[str] | None = None
     can_read_ids: list[str] | None = None
     can_write_ids: list[str] | None = None
     features: list[str] | None = None
+    match_roles: list[str] | None = None
 
 
 @strawberry.input
@@ -282,6 +285,61 @@ class ActivityMutation:
         """
         repo = ActivityRepository(info.context.token)
         return await repo.delete(id=id)
+
+
+@strawberry.type
+class RoleMutation:
+    @strawberry.mutation()
+    async def create(self, info: strawberry.Info, role: RoleInput) -> str:
+        """
+        Create a new role. Returns the ID as a string.
+        """
+        repo = RoleRepository(info.context.token)
+        return await repo.create(
+            name=role.name,
+            flags=role.flags,
+            can_read_ids=role.can_read_ids,
+            can_write_ids=role.can_write_ids,
+            features=role.features,
+            match_roles=role.match_roles,
+        )
+
+    @strawberry.mutation()
+    async def write(self, info: strawberry.Info, role: RoleInput) -> bool:
+        """
+        Modify an existing role. Returns True if successful.
+        Protected and locked flags cannot be changed through the API.
+        """
+        repo = RoleRepository(info.context.token)
+        return await repo.update(
+            id=role.id,
+            name=role.name,
+            flags=role.flags,
+            can_read_ids=role.can_read_ids,
+            can_write_ids=role.can_write_ids,
+            features=role.features,
+            match_roles=role.match_roles,
+        )
+
+    @strawberry.mutation()
+    async def delete(self, info: strawberry.Info, role: RoleInput) -> bool:
+        """
+        Delete an existing role. Returns True if successful.
+        This fails when the role is protected, locked, or still in use.
+        """
+        repo = RoleRepository(info.context.token)
+        return await repo.delete(id=role.id)
+
+    @strawberry.mutation()
+    async def merge(
+        self, info: strawberry.Info, source_id: str, target_id: str
+    ) -> bool:
+        """
+        Move everything referencing the source role to the target role.
+        Returns True if successful. Use this before deleting an in-use role.
+        """
+        repo = RoleRepository(info.context.token)
+        return await repo.merge(source_id=source_id, target_id=target_id)
 
 
 @strawberry.type
