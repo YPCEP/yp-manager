@@ -7,9 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ShowByFeature from "@/components/utils/ShowByFeature";
 import { TopbarContext } from "@/features/navbar/Topbar";
-import { GetRegistrationActivitiesDocument, WriteActivityDataDocument } from "@/graphql";
+import {
+  CreateActivityForRegistrationDocument,
+  GetRegistrationActivitiesDocument,
+  WriteActivityWithDetailsDocument
+} from "@/graphql";
 import { execMutation, execQuery } from "@/lib/graphql/client";
 import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
@@ -21,17 +26,24 @@ import Markdown from "react-markdown";
 import { toast } from "react-toastify";
 
 const ActivityLogger = ({
-  registrationId,
+  registration,
   data,
+  assignedById,
   onComplete,
+  onDiscard,
+  onChangeType,
   existingActivity
 }: {
-  registrationId?: string;
+  registration?: RegistrationData;
   data?: ActivityTypeData;
+  assignedById?: string;
   onComplete: () => void;
+  onDiscard?: () => void;
+  onChangeType?: () => void;
   existingActivity?: ActivityData;
 }) => {
   const [responseData, setResponseData] = useState<Record<string, string | undefined>>(existingActivity?.data || {});
+  const [noteContents, setNoteContents] = useState<string | undefined>(existingActivity?.notes);
 
   // Handle data update.
   const handleUpdate = (key: string, value: string) => {
@@ -46,14 +58,36 @@ const ActivityLogger = ({
   };
 
   const handleSave = async () => {
-    if (!data || !existingActivity || !registrationId) {
+    if (!data || !registration) {
       return;
     }
 
+    const now = new Date().toISOString();
+
+    // Create the activity on the first save so discarded drafts leave no record.
+    let activityId = existingActivity?.id;
+    if (!activityId) {
+      const created = await execMutation(CreateActivityForRegistrationDocument, {
+        typeId: data.id,
+        assignedToId: registration.id,
+        assignedById: assignedById,
+        date: now,
+        notes: ""
+      });
+      activityId = created?.activity?.create ?? undefined;
+
+      if (!activityId) {
+        toast.error("Failed to log activity. Do you have permission?");
+        return;
+      }
+    }
+
     const response = (
-      await execMutation(WriteActivityDataDocument, {
-        activityId: existingActivity.id,
-        data: responseData
+      await execMutation(WriteActivityWithDetailsDocument, {
+        activityId,
+        data: responseData,
+        notes: noteContents,
+        date: existingActivity?.date ?? now
       })
     )?.activity as boolean | undefined;
 
@@ -68,70 +102,143 @@ const ActivityLogger = ({
 
   return (
     <>
-      <VStack height="100%">
-        <span className="text-2xl font-bold">{data?.name}</span>
-        <span className="text-sm">
-          All fields must be filled out. Partial responses will be saved and can be resumed later.
-        </span>
-        <Card
-          align="left"
-          className="min-h-fit"
+      <VStack
+        height="100%"
+        align="center"
+        scrollY
+      >
+        <VStack
+          grow
+          gap={16}
+          justify="center"
+          className="max-w-240"
+          scrollY
         >
-          <CardContent className="overflow-y-auto">
-            <div className="gap-8 flex flex-col-reverse lg:flex-row">
-              <VStack
-                gap={12}
-                className="lg:w-1/2"
+          <VStack
+            gap={4}
+            className="text-center"
+            align="center"
+          >
+            <h2>
+              {getFullName(registration)}
+              {existingActivity && ` - ${new Date(existingActivity.date).toLocaleDateString()}`}
+            </h2>
+            <h1>
+              {data?.name}
+              {existingActivity && (
+                <Tooltip>
+                  {"\t"}
+                  <TooltipTrigger>
+                    <Badge variant="warning">
+                      <span className="text-lg">Duplicate</span>
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>This activity has already been started or completed</TooltipContent>
+                </Tooltip>
+              )}
+            </h1>
+            {onChangeType && (
+              <Button
+                size="sm"
+                variant="invisible"
+                onClick={() => onChangeType()}
               >
-                <span className="text-lg font-bold text-accent-dark">Responses</span>
-                {data?.fields["fields"]?.map((name: string) => {
-                  return (
-                    <div
-                      key={name}
-                      data-testid="activity-field-container"
-                      data-field-name={name}
-                    >
-                      <span>{name}</span>
-                      <Input
-                        placeholder="Type here..."
-                        value={responseData[name] || ""}
-                        onChange={(e) => handleUpdate(name, e.target.value)}
-                        data-testid="activity-field"
+                <u> Change activity type</u>
+              </Button>
+            )}
+          </VStack>
+          <HStack scrollY>
+            <Card
+              align="left"
+              className="min-h-fit"
+            >
+              <CardContent>
+                <div className="grid lg:grid-cols-2 gap-8">
+                  <VStack gap={16}>
+                    <VStack>
+                      <h2 className="text-accent-dark">
+                        <b>Responses</b>
+                      </h2>
+                      {data?.fields["fields"]?.map((name: string, i) => {
+                        return (
+                          <VStack
+                            key={name}
+                            data-testid="activity-field-container"
+                            data-field-name={name}
+                          >
+                            <span>{name}</span>
+                            <Input
+                              autoFocus={i == 0}
+                              placeholder="Type here..."
+                              value={responseData[name] || ""}
+                              onChange={(e) => handleUpdate(name, e.target.value)}
+                              data-testid="activity-field"
+                            />
+                          </VStack>
+                        );
+                      })}
+                    </VStack>
+                    <small>
+                      Activity will show as completed when all responses are answered. Partial responses are still
+                      saved.
+                    </small>
+                    <HStack>
+                      <Button
+                        onClick={handleSave}
+                        size="fill"
+                        data-testid="save-activity-button"
+                      >
+                        Save activity
+                      </Button>
+                      <Button
+                        onClick={() => onDiscard?.()}
+                        size="fill"
+                        variant="outline"
+                        data-testid="discard-button"
+                      >
+                        Discard changes
+                      </Button>
+                    </HStack>
+                  </VStack>
+                  <VStack gap={32}>
+                    <VStack gap={16}>
+                      <h2 className="text-accent-dark">
+                        <b>Activity description</b>
+                      </h2>
+                      <div className="markdown-container">
+                        <Markdown
+                          components={{
+                            // Open links in new tab.
+                            a: ({ children, ...props }) => {
+                              props.target = "_blank";
+                              props.rel = "noopener noreferrer";
+                              return <a {...props}>{children}</a>;
+                            }
+                          }}
+                        >
+                          {data?.description}
+                        </Markdown>
+                      </div>
+                    </VStack>
+                    <VStack gap={16}>
+                      <h2 className="text-accent-dark">
+                        <b>Assigner notes</b>
+                      </h2>
+                      <textarea
+                        value={noteContents}
+                        onChange={(e) => {
+                          setNoteContents(e.target.value as string | undefined);
+                        }}
+                        placeholder="Write notes here..."
+                        className="bg-muted rounded-md text-sm p-2 min-h-32"
                       />
-                    </div>
-                  );
-                })}
-                <Button
-                  onClick={handleSave}
-                  size="sm"
-                  data-testid="save-activity-button"
-                >
-                  Save and Log Activity
-                </Button>
-              </VStack>
-              <VStack
-                gap={16}
-                className="lg:w-1/2"
-              >
-                <span className="text-lg font-bold text-accent-dark">Activity Description</span>
-                <div className="markdown-container">
-                  <Markdown
-                    components={{
-                      // Open links in new tab.
-                      a: ({ children, ...props }) => {
-                        props.target = "_blank";
-                        props.rel = "noopener noreferrer";
-                        return <a {...props}>{children}</a>;
-                      }
-                    }}
-                  >
-                    {data?.description}
-                  </Markdown>
+                    </VStack>
+                  </VStack>
                 </div>
-              </VStack>
-            </div>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </HStack>
+        </VStack>
       </VStack>
     </>
   );
@@ -183,7 +290,7 @@ const ProgressActivityList = ({ registrationId }: { registrationId: string }) =>
       >
         {selectedActivity && registration && (
           <ActivityLogger
-            registrationId={registration.id}
+            registration={registration}
             data={registration.tasks.find((t) => t.id === selectedActivity.type.id)}
             existingActivity={selectedActivity}
             onComplete={handleCloseModal}

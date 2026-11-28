@@ -1,987 +1,736 @@
+"use client";
+
 import { HStack, VStack } from "@/components/ui-custom/Flex";
-import { InputPlus, InputSubmitProps } from "@/components/ui-custom/InputPlus";
-import { ConfirmDialog } from "@/components/ui-custom/modal/ConfirmDialog";
 import { Modal } from "@/components/ui-custom/modal/Modal";
 import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
-import { KVTableList } from "@/components/ui-custom/table/KVTableList";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { AssignActivityPanel } from "@/features/management/RegistrationPanels";
-import { RegistrationUploader } from "@/features/management/RegistrationUploader";
-import { TopbarContext } from "@/features/navbar/Topbar";
-import { getNextSteps } from "@/lib/api/ai";
-import { deleteRegistrationFile, FileData, getRegistrationFiles } from "@/lib/api/uploads";
-import { execMutation, execQuery } from "@/lib/graphql/client";
-import { ActivityData, CommentData, RegistrationData } from "@/lib/graphql/schema";
-
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import ShowByFeature from "@/components/utils/ShowByFeature";
-import {
-  CreateProgressCommentDocument,
-  DeleteProgressCommentDocument,
-  ProgressRegistrationsDocument,
-  RegistrationProgressDetailQueryDocument,
-  SubscribeProgressCommentDocument,
-  UnsubscribeProgressCommentDocument,
-  WriteActivityWithDetailsDocument
-} from "@/graphql";
-import { useDevice, useSearchParamsSetter } from "@/lib/hooks";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TopbarContext } from "@/features/navbar/Topbar";
+import { ActivityLogger } from "@/features/progress/ProgressActivityList";
+import { ProgressRegistrationsDocument } from "@/graphql";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { execQuery } from "@/lib/graphql/client";
+import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
 import { getFullName, getProfilePhoto } from "@/lib/registrations";
-import { Bell, BellOff, Check, ChevronDown, Eye, File, Info, Pencil, Trash, User, Wrench } from "lucide-react";
+import { Check, ChevronRight, CircleDashed, Clock, MoreVertical, Plus, Search, Sparkles, User } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useContext, useEffect, useRef, useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
 
-const AssignmentListItem = ({
-  registration,
-  handleSelect
-}: {
+/**
+Whether every field defined by an activity's type has been answered.
+This mirrors the completion rule used by the activity panel.
+ */
+const isActivityComplete = (activity: ActivityData): boolean => {
+  const fields = activity.type.fields?.fields ?? [];
+  return Object.keys(activity.data || {}).length >= fields.length;
+};
+
+/** The timestamp of the most recent activity on a registration, or 0 when it has none. */
+const getLastActivityTime = (registration: RegistrationData): number =>
+  registration.activities.reduce((latest, activity) => {
+    const time = new Date(activity.date).getTime();
+    return time > latest ? time : latest;
+  }, 0);
+
+/** The required activity types on a registration, ordered by their configured position. */
+const getRequiredTasks = (registration: RegistrationData): ActivityTypeData[] =>
+  registration.tasks.toSorted((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+/** The activity instance that currently represents a required task type, if one has been assigned. */
+const getActivityForTask = (registration: RegistrationData, taskId: string): ActivityData | undefined =>
+  registration.activities.find((activity) => activity.type.id === taskId);
+
+/**
+The required tasks on a registration that are not complete yet.
+A task counts as complete once any activity of its type has every field answered.
+ */
+const getPendingTasks = (registration: RegistrationData): ActivityTypeData[] => {
+  const completedTypeIds = new Set(
+    registration.activities.filter((activity) => isActivityComplete(activity)).map((activity) => activity.type.id)
+  );
+
+  return getRequiredTasks(registration).filter((task) => !completedTypeIds.has(task.id));
+};
+
+interface ActivityPick {
   registration: RegistrationData;
-  handleSelect: (registration: RegistrationData) => void;
+  task: ActivityTypeData;
+  // The assigned activity instance, when one already exists for the task.
+  activity?: ActivityData;
+}
+
+/**
+The next required activities across every assignee.
+
+Assignees with the newest activity come first, and each pass of the round-robin
+gives every assignee one pick before any assignee receives a second.
+ */
+const buildActivityPicks = (registrations: RegistrationData[]): ActivityPick[] => {
+  const groups = registrations
+    .map((registration) => ({
+      registration,
+      lastActivity: getLastActivityTime(registration),
+      pending: getPendingTasks(registration)
+    }))
+    // Assignees without activity sort to the end, so they only fill leftover spots.
+    .toSorted((a, b) => b.lastActivity - a.lastActivity);
+
+  const picks: ActivityPick[] = [];
+  const maxPending = groups.reduce((max, group) => Math.max(max, group.pending.length), 0);
+
+  for (let index = 0; index < maxPending; index++) {
+    for (const group of groups) {
+      const task = group.pending[index];
+      if (task) {
+        picks.push({
+          registration: group.registration,
+          task,
+          activity: getActivityForTask(group.registration, task.id)
+        });
+      }
+    }
+  }
+
+  return picks;
+};
+
+const ProgressSearchBar = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+  <InputGroup className="h-12 rounded-full bg-background-solid shadow-sm">
+    <InputGroupAddon className="pl-4">
+      <Search size={18} />
+    </InputGroupAddon>
+    <InputGroupInput
+      placeholder="Search assignees..."
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      data-testid="progress-search"
+    />
+  </InputGroup>
+);
+
+const ProgressActivityRow = ({
+  activity,
+  onLog
+}: {
+  activity: ActivityData;
+  onLog: (activity: ActivityData) => void;
 }) => {
-  const params = useSearchParams();
-
-  const isActive = params.get("id") == registration.id;
-
-  const registrationName = getFullName(registration);
-  const totalTasks = registration.tasks.length;
-  // Get unique completed activity types.
-  const completedCount = new Set(registration.activities.map((activity) => activity.type.id)).size;
+  const complete = isActivityComplete(activity);
 
   return (
-    <>
-      <div
-        data-testid="assignment-item"
-        className={`cursor-pointer rounded-sm p-2 hover:bg-blue-50 ${isActive ? "bg-blue-100" : ""}`}
-        onClick={() => handleSelect(registration)}
+    <HStack
+      align="center"
+      gap={12}
+      className="cursor-pointer rounded-md border p-3 transition-colors hover:bg-muted/60"
+      onClick={() => onLog(activity)}
+      data-testid="progress-activity-row"
+    >
+      <VStack
+        grow
+        align="start"
+        gap={2}
       >
+        <HStack
+          align="center"
+          gap={8}
+        >
+          <span className="font-medium">{activity.type.name}</span>
+          {complete ? (
+            <Check
+              size={16}
+              className="text-green-600"
+            />
+          ) : (
+            <CircleDashed
+              size={14}
+              className="text-warning"
+            />
+          )}
+        </HStack>
+        <small>{new Date(activity.date).toLocaleDateString()}</small>
+      </VStack>
+      <ChevronRight
+        size={16}
+        className="text-gray"
+      />
+    </HStack>
+  );
+};
+
+const ProgressFeedCard = ({
+  registration,
+  onLogActivity
+}: {
+  registration: RegistrationData;
+  onLogActivity: (registration: RegistrationData, activity: ActivityData) => void;
+}) => {
+  const activities = registration.activities.toSorted((a, b) => (a.type.sortOrder || 0) - (b.type.sortOrder || 0));
+  const totalTasks = registration.tasks.length;
+  // Count each completed activity type only once.
+  const completedCount = new Set(
+    registration.activities.filter((activity) => isActivityComplete(activity)).map((activity) => activity.type.id)
+  ).size;
+
+  return (
+    <Card
+      align="left"
+      data-testid="progress-feed-card"
+    >
+      <CardHeader className="border-b-2 border-primary">
         <HStack
           align="center"
           gap={16}
         >
           {getProfilePhoto(registration) ? (
             <img
-              src={registration?.data["__ProfilePhoto"]}
-              className="rounded-md h-12 w-12 object-cover"
+              src={getProfilePhoto(registration)}
+              className="h-12 w-12 rounded-full object-cover"
               alt="Profile Picture"
             />
           ) : (
-            <User className="text-accent-dark h-12 w-12" />
+            <User className="h-12 w-12 text-accent-dark" />
           )}
           <VStack
             grow
             align="start"
             gap={2}
           >
-            <CardTitle>{registrationName}</CardTitle>
-            <HStack
-              gap={0}
-              justify="space-between"
-              className="w-full"
+            <Button
+              asChild
+              variant="inline"
+              className="h-fit p-0"
+              data-testid="progress-feed-name"
             >
-              <small>
-                {registration.role.name} in {registration.groups.at(0)?.name}
-              </small>
-              <small data-testid="task-completion">
-                {completedCount}/{totalTasks}
-              </small>
-            </HStack>
+              <Link href={`/manage/registrations/view/${registration.id}`}>
+                <CardTitle>{getFullName(registration)}</CardTitle>
+              </Link>
+            </Button>
+            <small>
+              {registration.role?.name}
+              {registration.groups.at(0)?.name ? ` in ${registration.groups.at(0)?.name}` : ""}
+            </small>
+          </VStack>
+          <VStack
+            align="end"
+            gap={4}
+            className="w-32"
+          >
+            <small data-testid="task-completion">
+              {completedCount}/{totalTasks}
+            </small>
             <Progress
-              value={(completedCount / totalTasks) * 100 + 2}
+              value={totalTasks ? (completedCount / totalTasks) * 100 : 0}
               trackVariant="light"
               completion={completedCount >= totalTasks ? "complete" : "incompleteDark"}
             />
           </VStack>
         </HStack>
-      </div>
-    </>
-  );
-};
-
-const AssignmentList = ({ selectedId }: { selectedId?: string }) => {
-  const searchParamsSetter = useSearchParamsSetter();
-
-  const [registrations, setRegistrations] = useState<RegistrationData[] | undefined>();
-
-  const fetchData = async () => {
-    // Get all assigned registrations.
-
-    const registrations = (await execQuery(ProgressRegistrationsDocument, {}))?.registrations as
-      RegistrationData[] | undefined;
-    setRegistrations(registrations);
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, [selectedId]);
-
-  const handleSelect = (selectedRegistration?: RegistrationData) => {
-    if (!selectedRegistration) {
-      return;
-    }
-
-    searchParamsSetter({ id: selectedRegistration.id });
-  };
-
-  return (
-    <>
-      <Skeleton
-        grow
-        deps={[registrations]}
-        height="200px"
-        margin="8px"
-        width="100%"
-      >
-        <VStack gap={0}>
-          {registrations?.length === 0 ? (
-            <VStack
-              align="center"
-              justify="center"
-              className="p-6 text-center text-muted-foreground"
-            >
-              <User className="h-10 w-10 text-muted-foreground/60 mb-2" />
-              <p className="font-medium text-foreground">No assignments found</p>
-              <small>There are currently no assigned registrations to display.</small>
-            </VStack>
-          ) : (
-            registrations?.map((registration, i) => (
-              <VStack
-                gap={0}
-                key={registration.id}
-              >
-                <AssignmentListItem
-                  key={registration.id}
-                  registration={registration}
-                  handleSelect={handleSelect}
-                />
-                {i < registrations?.length - 1 && <Separator />}
-              </VStack>
-            ))
-          )}
-        </VStack>
-      </Skeleton>
-    </>
-  );
-};
-
-const ProgressAttachmentList = ({ registrationId }: { registrationId: string }) => {
-  const [deleteTargetId, setDeleteTargetId] = useState<string | undefined>();
-  const [files, setFiles] = useState<FileData[] | undefined>(undefined);
-  const [uploaderModalOpen, setUploaderModalOpen] = useState(false);
-
-  const fetchFiles = async () => {
-    setFiles(undefined);
-    const data = await getRegistrationFiles(registrationId);
-    if (data) {
-      setFiles(data);
-    }
-  };
-
-  useEffect(() => {
-    fetchFiles();
-  }, [registrationId]);
-
-  const handleDelete = async (fileId: string) => {
-    await deleteRegistrationFile(fileId);
-
-    setDeleteTargetId(undefined);
-    await fetchFiles();
-  };
-
-  const getFilename = (uri: string) => {
-    const parts = uri.split("/");
-    const last = parts[parts.length - 1];
-    // The backend adds uid- (which is 16 chars + 1).
-    if (last.length > 17) {
-      return last.substring(17);
-    }
-    return last;
-  };
-
-  return (
-    <>
-      <ConfirmDialog
-        open={deleteTargetId !== undefined}
-        title="Delete this file?"
-        message="The file will be permanently removed. This is irreversible."
-        confirmLabel="Delete"
-        destructive
-        onConfirm={() => deleteTargetId && handleDelete(deleteTargetId)}
-        onCancel={() => setDeleteTargetId(undefined)}
-      />
-      <Modal
-        open={uploaderModalOpen}
-        onClose={() => setUploaderModalOpen(false)}
-      >
-        <RegistrationUploader
-          registrationId={registrationId}
-          onComplete={() => {
-            setUploaderModalOpen(false);
-            fetchFiles();
-          }}
-        />
-      </Modal>
-      <CardContent className="h-full pt-6 overflow-y-auto">
-        <VStack gap={16}>
-          <Skeleton
-            deps={[files]}
-            height={100}
-            width="100%"
-          >
-            {files?.length === 0 ? (
-              <VStack>
-                <small className="text-center">No files attached.</small>
-              </VStack>
-            ) : (
-              <VStack
-                justify="start"
-                scrollY
-              >
-                {files?.map((file) => (
-                  <HStack
-                    key={file.id}
-                    gap={16}
-                    justify="space-between"
-                  >
-                    <HStack grow>
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="fill"
-                      >
-                        <Link
-                          href={file.uri}
-                          target="_blank"
-                        >
-                          <HStack grow>
-                            <File width={20} />
-                            <VStack gap={2}>
-                              <span className="text-sm truncate max-w-28">{getFilename(file.uri)}</span>
-                              <span className="text-xs text-gray">
-                                {new Date(file.upload_date).toLocaleDateString()}
-                              </span>
-                            </VStack>
-                          </HStack>
-                        </Link>
-                      </Button>
-                    </HStack>
-                    <HStack align="center">
-                      <Button
-                        variant="invisible"
-                        onClick={() => setDeleteTargetId(file.id)}
-                      >
-                        <Trash
-                          width={20}
-                          height={20}
-                          className="text-destructive"
-                        />
-                      </Button>
-                    </HStack>
-                  </HStack>
-                ))}
-              </VStack>
-            )}
-          </Skeleton>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setUploaderModalOpen(true)}
-          >
-            Upload Attachment
-          </Button>
-        </VStack>
-      </CardContent>
-    </>
-  );
-};
-
-const ProgressCommentList = ({ registration, onUpdate }: { registration: RegistrationData; onUpdate: () => void }) => {
-  const [deleteCommentId, setDeleteCommentId] = useState<string | undefined>();
-  const self = useContext(UserContext).self;
-  const params = useSearchParams();
-
-  const boxRef = useRef<HTMLTextAreaElement>(null);
-
-  // Focus on comment textarea when tab is changed.
-  useEffect(() => {
-    // Use timeout to handle conflict with tab switching. There's probably a better way.
-    setTimeout(() => {
-      boxRef.current?.focus();
-    }, 100);
-  }, [params, boxRef.current]);
-
-  const handleComment = async (event: InputSubmitProps) => {
-    await execMutation(CreateProgressCommentDocument, { registrationId: registration.id, content: event.target.value });
-    onUpdate();
-  };
-
-  const handleDeleteComment = async (commentId?: string) => {
-    if (!commentId) {
-      return;
-    }
-
-    await execMutation(DeleteProgressCommentDocument, { id: commentId });
-
-    setDeleteCommentId(undefined);
-    onUpdate();
-  };
-
-  const handleToggleSubscription = async () => {
-    const isSubscribed = registration.isCommentSubscribed;
-    const mutation = isSubscribed ? UnsubscribeProgressCommentDocument : SubscribeProgressCommentDocument;
-
-    await execMutation(mutation, { id: registration.id });
-    onUpdate();
-  };
-
-  return (
-    <>
-      <ConfirmDialog
-        open={deleteCommentId !== undefined}
-        title="Delete this comment?"
-        message="The comment will be permanently removed for everyone."
-        confirmLabel="Delete"
-        destructive
-        onConfirm={() => handleDeleteComment(deleteCommentId)}
-        onCancel={() => setDeleteCommentId(undefined)}
-      />
-      <CardContent className="h-full pt-6 overflow-y-auto">
-        <VStack>
-          <VStack>
-            <HStack align="center">
-              <InputPlus
-                ref={boxRef}
-                placeholder="Type comment here..."
-                actionLabel="Add"
-                onSubmit={handleComment}
-                multiline
+      </CardHeader>
+      <CardContent className="pt-4">
+        {activities.length ? (
+          <VStack gap={8}>
+            {activities.map((activity) => (
+              <ProgressActivityRow
+                key={activity.id}
+                activity={activity}
+                onLog={(selected) => onLogActivity(registration, selected)}
               />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleToggleSubscription}
-                  >
-                    <span className={registration.isCommentSubscribed ? "text-accent" : "text-gray"}>
-                      {registration.isCommentSubscribed ? <Bell width={20} /> : <BellOff width={20} />}
-                    </span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {registration.isCommentSubscribed
-                    ? "Click to unsubscribe from comments"
-                    : "Click to subscribe to new comments"}
-                </TooltipContent>
-              </Tooltip>
-            </HStack>
-            <HStack
-              align="center"
-              justify="center"
-              gap={4}
-            >
-              <Info size={14} />
-              <small>Commenting will not notify this registrant</small>
-            </HStack>
+            ))}
           </VStack>
-
-          {registration.comments?.map((comment: CommentData) => {
-            const dateString = comment.date ? new Date(comment.date).toLocaleString() : null;
-
-            return (
-              <HStack
-                key={comment.id}
-                gap={0}
-              >
-                <div className="text-left mt-5">
-                  <div>
-                    <small>
-                      <b>
-                        {comment.commenter?.firstName || "Unknown Commenter"} {comment.commenter?.lastName || ""}
-                      </b>
-                    </small>
-                  </div>
-                  <div>
-                    <small>{dateString}</small>
-                  </div>
-                  <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{comment.content}</p>
-                </div>
-                {comment.commenter.id == self?.id && (
-                  <div className="my-auto ms-auto">
-                    <Button
-                      variant="invisible"
-                      onClick={() => setDeleteCommentId(comment.id)}
-                    >
-                      <Trash
-                        width={20}
-                        height={20}
-                        className="text-destructive"
-                      />
-                    </Button>
-                  </div>
-                )}
-              </HStack>
-            );
-          })}
-        </VStack>
-      </CardContent>
-    </>
-  );
-};
-
-const ProgressActivityAccordion = ({
-  activity,
-  title,
-  onUpdate
-}: {
-  activity: ActivityData;
-  title?: string;
-  onUpdate: () => void;
-}) => {
-  const task = activity.type;
-  const hasCompletedAll = activity && Object.keys(activity.data || {}).length === (task.fields?.fields?.length || 0);
-
-  const [notes, setNotes] = useState(activity?.notes || "");
-
-  useEffect(() => {
-    setNotes(activity?.notes || "");
-  }, [activity?.notes]);
-
-  const handleSave = async (event?: InputSubmitProps) => {
-    const finalNotes = event ? event.target.value : notes;
-    const currentDate = new Date().toISOString();
-    const activityData = activity?.data || {};
-
-    await execMutation(WriteActivityWithDetailsDocument, {
-      activityId: activity.id,
-      data: activityData,
-      notes: finalNotes,
-      date: currentDate
-    });
-
-    onUpdate();
-  };
-
-  return (
-    <AccordionItem value={activity.id}>
-      <AccordionTrigger className="mx-4">
-        <HStack className="font-bold text-accent-dark">
-          {title || task.name}
-          {hasCompletedAll && (
-            <Check
-              size={16}
-              className="text-green-600"
-            />
-          )}
-        </HStack>
-      </AccordionTrigger>
-      <AccordionContent className="px-4 pb-4">
-        <VStack gap={16}>
-          {task.description && (
-            <VStack>
-              <span className="text-sm font-semibold">Description</span>
-              <div className="markdown-container bg-muted p-2 rounded-sm">
-                <Markdown
-                  components={{
-                    a: ({ children, ...props }) => {
-                      props.target = "_blank";
-                      props.rel = "noopener noreferrer";
-                      return <a {...props}>{children}</a>;
-                    }
-                  }}
-                >
-                  {task.description}
-                </Markdown>
-              </div>
-            </VStack>
-          )}
-
-          {(task.fields.fields?.length || 0) > 0 && (
-            <VStack>
-              <span className="text-sm font-semibold">Responses</span>
-              <VStack className=" bg-muted p-2 rounded-sm">
-                {task.fields.fields?.map((field: string) => {
-                  const isComplete = Object.keys(activity.data || {}).includes(field);
-                  return (
-                    <VStack
-                      key={field}
-                      gap={2}
-                    >
-                      <HStack
-                        gap={8}
-                        align="center"
-                      >
-                        <span className="text-sm font-medium">{field}</span>
-                        {isComplete && (
-                          <Check
-                            size={16}
-                            className="text-green-600"
-                          />
-                        )}
-                      </HStack>
-                      {isComplete && <span className="text-muted-foreground">{activity.data?.[field]}</span>}
-                    </VStack>
-                  );
-                })}
-              </VStack>
-            </VStack>
-          )}
-
-          <VStack gap={4}>
-            <span className="text-sm font-semibold">Notes</span>
-            <InputPlus
-              placeholder="Add your notes here..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              actionLabel="Save Notes"
-              onSubmit={handleSave}
-              multiline
-            />
-          </VStack>
-        </VStack>
-      </AccordionContent>
-    </AccordionItem>
-  );
-};
-
-const ProgressActivitiesTab = ({
-  registration,
-  onUpdate
-}: {
-  registration: RegistrationData;
-  onUpdate: () => void;
-}) => {
-  const activities = registration.activities || [];
-
-  return (
-    <CardContent className="overflow-y-auto">
-      {activities.length ? (
-        <>
-          <Accordion
-            type="multiple"
-            className="w-full border border-b-0 rounded"
-          >
-            {(() => {
-              // Keep track of which activity types we've seen, so we can add parentheses for the index.
-              const visitedActivityTypes: string[] = [];
-
-              return activities
-                .toSorted((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-                .map((activity) => {
-                  const task = activity.type;
-
-                  // Track type, so we know how many times it was used.
-                  const typeId = task.id;
-                  visitedActivityTypes.push(typeId);
-
-                  // If it's duplicate, add the index in parentheses.
-                  const duplicateIndex = visitedActivityTypes.filter((id) => id == typeId).length;
-                  const isDuplicate = duplicateIndex > 1;
-                  const title = isDuplicate ? `${task.name} (${duplicateIndex})` : task.name;
-
-                  return (
-                    <ProgressActivityAccordion
-                      key={activity.id}
-                      activity={activity}
-                      title={title}
-                      onUpdate={onUpdate}
-                    />
-                  );
-                });
-            })()}
-          </Accordion>
-        </>
-      ) : (
-        <small className="text-center">No activities have been assigned yet.</small>
-      )}
-    </CardContent>
-  );
-};
-
-const ProgressPanel = ({ registrationId }: { registrationId: string }) => {
-  const isMobile = useDevice().mobile;
-  const searchParamsSetter = useSearchParamsSetter();
-  const searchParams = useSearchParams();
-
-  const [nextSteps, setNextSteps] = useState<string | undefined>();
-  const [tab, setTab] = useState<string | undefined>();
-  const [registration, setRegistration] = useState<RegistrationData | undefined>();
-  const [assignActivityPanelOpen, setAssignActivityPanelOpen] = useState(false);
-
-  const fetchData = async () => {
-    const registration = (
-      await execQuery(RegistrationProgressDetailQueryDocument, { id: registrationId }, "network-only")
-    )?.registration as RegistrationData | undefined;
-    setRegistration(registration);
-
-    // Regenerate summary.
-    setNextSteps(undefined);
-    const steps = await getNextSteps(registrationId);
-    setNextSteps(steps);
-  };
-
-  useEffect(() => {
-    const tab = searchParams.get("tab") || "overview";
-    setTab(tab);
-  }, [searchParams]);
-
-  // Add tab to search params on change.
-  useEffect(() => {
-    if (!tab) {
-      return;
-    }
-
-    searchParamsSetter({ tab: tab });
-  }, [tab]);
-
-  useEffect(() => {
-    fetchData();
-  }, [registrationId]);
-
-  return (
-    <>
-      <Modal
-        open={assignActivityPanelOpen}
-        onClose={() => setAssignActivityPanelOpen(false)}
-      >
-        {registration && (
-          <AssignActivityPanel
-            registration={registration}
-            onComplete={() => {
-              setAssignActivityPanelOpen(false);
-              fetchData();
-            }}
-          />
+        ) : (
+          <small className="text-muted-foreground">No activity has been logged for this assignee yet.</small>
         )}
-      </Modal>
-      <Skeleton
+      </CardContent>
+    </Card>
+  );
+};
+
+const ActivityPickBox = ({ pick }: { pick: ActivityPick }) => (
+  <div className="w-full truncate text-left">
+    <HStack justify="space-between">
+      <small>{getFullName(pick.registration)}</small>
+      {pick.task.sortOrder !== undefined && (
+        <small className="text-gray">
+          {pick.task.sortOrder}/{pick.registration.tasks.length}
+        </small>
+      )}
+    </HStack>
+    <small className="font-medium">{pick.task.name}</small>
+  </div>
+);
+
+const AddActivityPanel = ({
+  picks,
+  onOpenModal,
+  onQuickPick
+}: {
+  picks: ActivityPick[];
+  onOpenModal: () => void;
+  onQuickPick: (pick: ActivityPick) => void;
+}) => {
+  const isMobile = useIsMobile();
+  const quickPicks = picks.slice(0, isMobile ? 1 : 3);
+  const remainingPicks = picks.slice(quickPicks.length);
+
+  return (
+    <div
+      className="rounded-t-md border border-b-0 shadow-md bg-background-solid p-4 h-24"
+      data-testid="progress-add-panel"
+    >
+      <HStack
         grow
-        deps={[registration]}
-        height="100%"
+        align="center"
+        gap={8}
       >
-        <Card
-          align="left"
-          className="overflow-y-auto"
-        >
-          <CardHeader>
-            {isMobile ? (
-              <VStack gap={16}>
-                <HStack
-                  align="center"
-                  gap={16}
-                >
-                  {getProfilePhoto(registration) ? (
-                    <img
-                      src={registration?.data["__ProfilePhoto"]}
-                      className="rounded-md h-12 w-12 object-cover"
-                      alt="Profile Picture"
-                    />
-                  ) : (
-                    <User className="text-accent-dark h-12 w-12" />
-                  )}
-                  <VStack
-                    grow
-                    align="start"
-                  >
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="ghostDark"
-                          className="px-1 py-0 h-auto"
-                        >
-                          <HStack align="center">
-                            <h2>{getFullName(registration)}</h2>
-                            <ChevronDown size={20} />
-                          </HStack>
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        className="p-2"
-                        align="start"
-                      >
-                        <VStack
-                          scrollY
-                          className="max-h-150"
-                        >
-                          <AssignmentList selectedId={registrationId} />
-                        </VStack>
-                      </PopoverContent>
-                    </Popover>
-                    <Badge variant={registration?.status == "active" ? "success" : "default"}>
-                      {registration?.status
-                        ? `${registration.status[0].toUpperCase()}${registration.status.slice(1)}`
-                        : ""}
-                    </Badge>
-                  </VStack>
-                </HStack>
-                <HStack
-                  gap={8}
-                  align="center"
-                  wrap
-                >
-                  <Button
-                    size="sm"
-                    onClick={() => setAssignActivityPanelOpen(true)}
-                  >
-                    Assign Activity
-                    <Pencil size={16} />
-                  </Button>
+        <Tooltip delayDuration={400}>
+          <TooltipTrigger asChild>
+            <Button
+              variant="success"
+              onClick={onOpenModal}
+              data-testid="progress-add-button"
+            >
+              <Plus size={32} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Log activity</TooltipContent>
+        </Tooltip>
 
-                  <Tooltip delayDuration={400}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="ghostDark"
-                      >
-                        <Link href={`/progress/${registrationId}`}>
-                          <Eye size={16} />
-                        </Link>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>View as assignee</TooltipContent>
-                  </Tooltip>
+        <div className="h-12">
+          <Separator orientation="vertical" />
+        </div>
 
-                  <ShowByFeature feature="managepanel">
-                    <Tooltip delayDuration={400}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="ghostDark"
-                        >
-                          <Link href={`/manage/registrations/view/${registrationId}`}>
-                            <Wrench size={14} />
-                          </Link>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Manage full registration</TooltipContent>
-                    </Tooltip>
-                  </ShowByFeature>
-                </HStack>
-              </VStack>
-            ) : (
+        <div className="grow grid grid-cols-1 md:grid-cols-3 gap-2">
+          {quickPicks.length ? (
+            quickPicks.map((pick) => (
+              <Button
+                key={`${pick.registration.id}_${pick.task.id}`}
+                variant="outline"
+                size="fill"
+                onClick={() => onQuickPick(pick)}
+                data-testid="progress-quick-pick"
+              >
+                <ActivityPickBox pick={pick} />
+              </Button>
+            ))
+          ) : (
+            <small className="text-muted-foreground">No required activities right now.</small>
+          )}
+        </div>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="invisible"
+              size="icon"
+              data-testid="progress-more-picks"
+            >
+              <MoreVertical />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            className="w-72"
+          >
+            <VStack align="center">
               <HStack
                 align="center"
-                gap={16}
+                className="text-gray"
               >
-                {getProfilePhoto(registration) ? (
-                  <img
-                    src={registration?.data["__ProfilePhoto"]}
-                    className="rounded-md h-16 w-16 object-cover"
-                    alt="Profile Picture"
-                  />
-                ) : (
-                  <User className="text-accent-dark h-16 w-16" />
-                )}
-                <VStack
-                  grow
-                  align="start"
-                >
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="ghostDark"
-                        className="px-1 py-0 h-auto"
-                      >
-                        <HStack align="center">
-                          <h2>{getFullName(registration)}</h2>
-                          <ChevronDown size={20} />
-                        </HStack>
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      className="w-120 p-2"
-                      align="start"
+                <Clock size={12} />
+                <small>Pending Assignments</small>
+              </HStack>
+              <VStack
+                scrollY
+                className="max-h-100 w-full"
+              >
+                {remainingPicks.length ? (
+                  remainingPicks.map((pick) => (
+                    <Button
+                      key={`${pick.registration.id}_${pick.task.id}`}
+                      variant="outline"
+                      onClick={() => onQuickPick(pick)}
+                      data-testid="progress-remaining-pick"
                     >
-                      <VStack
-                        scrollY
-                        className="max-h-150"
-                      >
-                        <AssignmentList selectedId={registrationId} />
-                      </VStack>
-                    </PopoverContent>
-                  </Popover>
-                  <Badge variant={registration?.status == "active" ? "success" : "default"}>
-                    {registration?.status
-                      ? `${registration.status[0].toUpperCase()}${registration.status.slice(1)}`
-                      : ""}
-                  </Badge>
-                </VStack>
-                <HStack
-                  gap={8}
-                  align="center"
-                  className="ml-auto"
-                >
-                  <Button
-                    size="sm"
-                    onClick={() => setAssignActivityPanelOpen(true)}
-                  >
-                    Assign Activity
-                    <Pencil size={16} />
-                  </Button>
-
-                  <Tooltip delayDuration={400}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="ghostDark"
-                      >
-                        <Link href={`/progress/${registrationId}`}>
-                          <Eye size={16} />
-                        </Link>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>View as assignee</TooltipContent>
-                  </Tooltip>
-
-                  <ShowByFeature feature="managepanel">
-                    <Tooltip delayDuration={400}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="ghostDark"
-                        >
-                          <Link href={`/manage/registrations/view/${registrationId}`}>
-                            <Wrench size={14} />
-                          </Link>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Manage full registration</TooltipContent>
-                    </Tooltip>
-                  </ShowByFeature>
-                </HStack>
-              </HStack>
-            )}
-          </CardHeader>
-
-          <Tabs
-            value={tab}
-            onValueChange={setTab}
-            className="bg-accent-dark p-2"
-          >
-            <TabsList className="bg-transparent h-fit">
-              <HStack
-                wrap
-                scrollX={isMobile}
-              >
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="registration">Registration</TabsTrigger>
-                <TabsTrigger value="activities">Activities</TabsTrigger>
-                <TabsTrigger value="files">Files</TabsTrigger>
-                <TabsTrigger value="comments">Comments</TabsTrigger>
-              </HStack>
-            </TabsList>
-          </Tabs>
-
-          {tab == "overview" && (
-            <CardContent className="overflow-y-auto">
-              <Skeleton
-                deps={[nextSteps]}
-                width="100%"
-                height={400}
-                margin={8}
-              >
-                <div className="markdown-container">
-                  <Markdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      // Open links in new tab.
-                      a: ({ children, ...props }) => {
-                        props.target = "_blank";
-                        props.rel = "noopener noreferrer";
-                        return <a {...props}>{children}</a>;
-                      }
-                    }}
-                  >
-                    {nextSteps}
-                  </Markdown>
-                </div>
-              </Skeleton>
-            </CardContent>
-          )}
-          {tab == "registration" && (
-            <VStack
-              grow
-              scrollY
-            >
-              <KVTableList
-                hideHeader
-                editable={false}
-                data={registration?.data}
-              />
+                      <ActivityPickBox pick={pick} />
+                    </Button>
+                  ))
+                ) : (
+                  <small className="p-2 text-muted-foreground">No more required activities.</small>
+                )}
+              </VStack>
             </VStack>
-          )}
-          {tab == "activities" && registration && (
-            <ProgressActivitiesTab
-              registration={registration}
-              onUpdate={() => fetchData()}
+          </PopoverContent>
+        </Popover>
+      </HStack>
+    </div>
+  );
+};
+
+/**
+Main activity picker.
+
+Assignees are shown as circles that grow with the number of activities they have,
+so the most active assignees stand out. Selecting an assignee reveals their next
+required activities, and the AI dump lives at the bottom of the sheet.
+ */
+const LogActivityModal = ({
+  registrations,
+  open,
+  initialRegistrationId,
+  onClose,
+  onSelectPick
+}: {
+  registrations: RegistrationData[];
+  open: boolean;
+  initialRegistrationId?: string;
+  onClose: () => void;
+  onSelectPick: (pick: ActivityPick) => void;
+}) => {
+  const [selectedId, setSelectedId] = useState<string | undefined>();
+  const [dump, setDump] = useState("");
+
+  useEffect(() => {
+    // Reset the sheet whenever it is reopened, pre-selecting the requested assignee.
+    if (open) {
+      setSelectedId(initialRegistrationId);
+      setDump("");
+    }
+  }, [open, initialRegistrationId]);
+
+  const registration = registrations.find((registration) => registration.id === selectedId);
+  const required = registration ? getRequiredTasks(registration) : [];
+
+  const handleLogWithAi = () => {
+    // The AI logging endpoint is not implemented yet, so this only acknowledges the dump.
+    toast.info("Log with AI is coming soon.");
+    setDump("");
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+    >
+      <VStack
+        grow
+        scrollY
+        align="center"
+      >
+        <VStack
+          grow
+          scrollY
+          className="max-w-200 w-full"
+          gap={16}
+        >
+          <VStack align="center">
+            <h2>Log activity</h2>
+          </VStack>
+
+          <VStack
+            scrollY
+            gap={32}
+          >
+            <HStack
+              wrap
+              align="center"
+              justify="center"
+              gap={24}
+            >
+              {registrations.map((registration) => {
+                const isSelected = registration.id === selectedId;
+
+                return (
+                  <VStack
+                    key={registration.id}
+                    align="center"
+                    gap={8}
+                  >
+                    <div className="w-28 h-28">
+                      <Button
+                        variant="ghostDark"
+                        size="fill"
+                        onClick={() => setSelectedId(registration.id)}
+                        className={`overflow-hidden rounded-full border-4 transition hover:bg-white/50 ${
+                          isSelected ? "border-primary bg-background-solid" : "border-transparent hover:border-border"
+                        }`}
+                        data-testid="progress-modal-assignee"
+                      >
+                        {getProfilePhoto(registration) ? (
+                          <img
+                            src={getProfilePhoto(registration)}
+                            className="h-full w-full object-cover"
+                            alt="Profile Picture"
+                          />
+                        ) : (
+                          <User className="h-full w-full p-4 text-accent-dark hover:text-white/80" />
+                        )}
+                      </Button>
+                    </div>
+                    <span className={isSelected ? "font-bold" : ""}>{getFullName(registration)}</span>
+                  </VStack>
+                );
+              })}
+            </HStack>
+
+            {registration && (
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                {required.length ? (
+                  required.map((task) => {
+                    const activity = getActivityForTask(registration, task.id);
+                    const isComplete = activity && isActivityComplete(activity);
+                    return (
+                      <Button
+                        key={`${registration.id}_${task.id}`}
+                        variant={activity ? (isComplete ? "success" : "warning") : "outline"}
+                        onClick={() =>
+                          onSelectPick({
+                            registration,
+                            task,
+                            activity
+                          })
+                        }
+                      >
+                        <span className="truncate text-sm">{task.name}</span>
+                      </Button>
+                    );
+                  })
+                ) : (
+                  <small className="text-muted-foreground">This assignee has no required activities right now.</small>
+                )}
+              </div>
+            )}
+          </VStack>
+
+          <VStack
+            align="start"
+            gap={8}
+            className="border-t pt-4"
+          >
+            <HStack
+              align="center"
+              gap={8}
+            >
+              <Sparkles
+                size={16}
+                className="text-accent-dark"
+              />
+              <span className="text-sm font-semibold">Log with AI</span>
+            </HStack>
+            <Textarea
+              placeholder="Paste anything here (emails, notes, call transcripts) and AI will log the relevant activities."
+              value={dump}
+              onChange={(event) => setDump(event.target.value)}
+              className="h-28"
+              data-testid="progress-ai-dump"
             />
-          )}
-          {tab == "files" && registration && <ProgressAttachmentList registrationId={registration.id} />}
-          {tab == "comments" && registration && (
-            <ProgressCommentList
-              registration={registration}
-              onUpdate={() => fetchData()}
-            />
-          )}
-        </Card>
-      </Skeleton>
-    </>
+            <Button
+              disabled={!dump.trim()}
+              onClick={handleLogWithAi}
+              data-testid="progress-ai-submit"
+            >
+              Log with AI
+            </Button>
+          </VStack>
+        </VStack>
+      </VStack>
+    </Modal>
   );
 };
 
 const ProgressDashboard = () => {
-  const isMobile = useDevice().mobile;
   const topbar = useContext(TopbarContext);
 
-  const params = useSearchParams();
-  const registrationId = params.get("id");
+  const [registrations, setRegistrations] = useState<RegistrationData[] | undefined>();
+  const [search, setSearch] = useState("");
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [pickerRegistrationId, setPickerRegistrationId] = useState<string | undefined>();
+  const [loggerTarget, setLoggerTarget] = useState<
+    { registration: RegistrationData; task: ActivityTypeData; activity?: ActivityData; fromPicker: boolean } | undefined
+  >();
+  const self = useContext(UserContext).self;
+
+  const fetchData = async () => {
+    const result = (await execQuery(ProgressRegistrationsDocument, {}, "network-only"))?.registrations as
+      RegistrationData[] | undefined;
+    setRegistrations(result);
+  };
 
   useEffect(() => {
     topbar.setPaths([{ name: "Progress" }]);
   }, []);
 
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const filteredRegistrations = useMemo(() => {
+    if (!registrations) {
+      return [];
+    }
+
+    const term = search.trim().toLowerCase();
+    const matched = term
+      ? registrations.filter((registration) => {
+          const name = getFullName(registration).toLowerCase();
+          const role = registration.role?.name?.toLowerCase() ?? "";
+          const groups = registration.groups.map((group) => group.name.toLowerCase()).join(" ");
+          return name.includes(term) || role.includes(term) || groups.includes(term);
+        })
+      : registrations;
+
+    // Assignees with recent activity first; those without activities sort last.
+    return matched.toSorted((a, b) => getLastActivityTime(b) - getLastActivityTime(a));
+  }, [registrations, search]);
+
+  const picks = useMemo(() => buildActivityPicks(filteredRegistrations), [filteredRegistrations]);
+
+  const openLogger = (
+    registration: RegistrationData,
+    task: ActivityTypeData,
+    activity: ActivityData | undefined,
+    fromPicker = false
+  ) => {
+    setAddModalOpen(false);
+    setLoggerTarget({ registration, task, activity, fromPicker });
+  };
+
+  const openPick = (pick: ActivityPick, fromPicker = false) => {
+    // The activity is only created when the logger is saved, so opening the logger is safe.
+    openLogger(pick.registration, pick.task, pick.activity, fromPicker);
+  };
+
+  const handleLogged = () => {
+    setLoggerTarget(undefined);
+    fetchData();
+  };
+
+  const handleChangeType = () => {
+    // Return to the picker with the same assignee selected.
+    const registrationId = loggerTarget?.registration.id;
+    setLoggerTarget(undefined);
+    setPickerRegistrationId(registrationId);
+    setAddModalOpen(true);
+  };
+
+  const handleOpenPicker = () => {
+    setPickerRegistrationId(undefined);
+    setAddModalOpen(true);
+  };
+
+  const handleDiscard = () => {
+    // Discarding on picker returns to type selector.
+    if (loggerTarget?.fromPicker) {
+      handleChangeType();
+      return;
+    }
+
+    setLoggerTarget(undefined);
+    setAddModalOpen(false);
+  };
+
   return (
     <>
-      <div className="main-content">
+      <Modal
+        open={!!loggerTarget}
+        onClose={() => setLoggerTarget(undefined)}
+      >
+        {loggerTarget && (
+          <ActivityLogger
+            registration={loggerTarget?.registration}
+            data={loggerTarget?.task}
+            assignedById={self?.registration.id}
+            existingActivity={loggerTarget?.activity}
+            onComplete={handleLogged}
+            onDiscard={handleDiscard}
+            onChangeType={loggerTarget?.fromPicker ? handleChangeType : undefined}
+          />
+        )}
+      </Modal>
+
+      <LogActivityModal
+        registrations={registrations ?? []}
+        open={addModalOpen}
+        initialRegistrationId={pickerRegistrationId}
+        onClose={() => setAddModalOpen(false)}
+        onSelectPick={(pick) => openPick(pick, true)}
+      />
+
+      <div className="main-content pb-0!">
         <VStack
           grow
           scrollY
+          align="center"
         >
-          {registrationId ? (
-            <ProgressPanel registrationId={registrationId} />
-          ) : (
+          <VStack
+            grow
+            scrollY
+            justify="space-between"
+            className="w-200 max-w-full"
+            gap={16}
+          >
+            <ProgressSearchBar
+              value={search}
+              onChange={setSearch}
+            />
+
             <VStack
-              align="center"
-              justify="center"
               grow
+              scrollY
             >
-              <p>Select an assignment to view details.</p>
-              <Card>
-                <CardHeader
-                  className={isMobile ? "w-full max-h-150 overflow-y-auto" : "w-120 max-h-150 overflow-y-auto"}
+              <Skeleton
+                grow
+                deps={[registrations]}
+                height="100%"
+                width="100%"
+              >
+                <VStack
+                  grow
+                  gap={16}
                 >
-                  <AssignmentList />
-                </CardHeader>
-              </Card>
+                  {filteredRegistrations.length ? (
+                    filteredRegistrations.map((registration) => (
+                      <ProgressFeedCard
+                        key={registration.id}
+                        registration={registration}
+                        onLogActivity={(registration, activity) => openLogger(registration, activity.type, activity)}
+                      />
+                    ))
+                  ) : (
+                    <VStack
+                      align="center"
+                      justify="center"
+                      className="p-6 text-center text-muted-foreground"
+                    >
+                      <User size={40} />
+                      <p className="font-medium text-foreground">No assignees found</p>
+                      <small>Try a different search, or check back once assignments are available.</small>
+                    </VStack>
+                  )}
+                </VStack>
+              </Skeleton>
             </VStack>
-          )}
+
+            <div>
+              <AddActivityPanel
+                picks={picks}
+                onOpenModal={handleOpenPicker}
+                onQuickPick={openPick}
+              />
+            </div>
+          </VStack>
         </VStack>
       </div>
     </>
   );
 };
 
-export { ProgressDashboard };
+export { isActivityComplete, ProgressDashboard };

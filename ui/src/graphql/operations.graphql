@@ -767,11 +767,24 @@ query ProgressRegistrations {
         }
         tasks {
             id
+            name
+            category
+            description
+            fields
+            sortOrder
         }
         activities {
             id
+            date
+            data
+            notes
             type {
                 id
+                name
+                category
+                description
+                fields
+                sortOrder
             }
         }
     }
