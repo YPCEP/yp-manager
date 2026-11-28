@@ -20,6 +20,7 @@ import { ActivityData, ActivityTypeData, RegistrationData } from "@/lib/graphql/
 import { UserContext } from "@/lib/providers/UserProvider";
 import { getFullName, getProfilePhoto } from "@/lib/registrations";
 import { Check, ChevronRight, CircleDashed, Clock, MoreVertical, Plus, Search, Sparkles, User } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
@@ -375,6 +376,8 @@ const AddActivityPanel = ({
   );
 };
 
+const MotionButton = motion.create(Button);
+
 /**
 Main activity picker.
 
@@ -435,111 +438,119 @@ const LogActivityModal = ({
             <h2>Log activity</h2>
           </VStack>
 
-          <VStack
-            scrollY
-            gap={32}
+          <HStack
+            wrap
+            align="center"
+            justify="center"
+            gap={24}
           >
-            <HStack
-              wrap
-              align="center"
-              justify="center"
-              gap={24}
-            >
-              {registrations.map((registration) => {
-                const isSelected = registration.id === selectedId;
+            {registrations.map((registration) => {
+              const isSelected = registration.id === selectedId;
 
-                return (
-                  <VStack
-                    key={registration.id}
-                    align="center"
-                    gap={8}
-                  >
-                    <div className="w-28 h-28">
-                      <Button
-                        variant="ghostDark"
-                        size="fill"
-                        onClick={() => setSelectedId(registration.id)}
-                        className={`overflow-hidden rounded-full border-4 transition hover:bg-white/50 ${
-                          isSelected ? "border-primary bg-background-solid" : "border-transparent hover:border-border"
-                        }`}
-                        data-testid="progress-modal-assignee"
-                      >
-                        {getProfilePhoto(registration) ? (
-                          <img
-                            src={getProfilePhoto(registration)}
-                            className="h-full w-full object-cover"
-                            alt="Profile Picture"
-                          />
-                        ) : (
-                          <User className="h-full w-full p-4 text-accent-dark hover:text-white/80" />
-                        )}
-                      </Button>
-                    </div>
-                    <span className={isSelected ? "font-bold" : ""}>{getFullName(registration)}</span>
-                  </VStack>
-                );
-              })}
-            </HStack>
+              return (
+                <VStack
+                  key={registration.id}
+                  align="center"
+                  gap={8}
+                >
+                  <div className="w-28 h-28">
+                    <Button
+                      variant="ghostDark"
+                      size="fill"
+                      onClick={() => setSelectedId(registration.id)}
+                      className={`overflow-hidden rounded-full border-4 transition duration-400 hover:bg-white/50 ${
+                        isSelected ? "border-primary bg-background-solid" : "border-transparent hover:border-border"
+                      }`}
+                      data-testid="progress-modal-assignee"
+                    >
+                      {getProfilePhoto(registration) ? (
+                        <img
+                          src={getProfilePhoto(registration)}
+                          className="h-full w-full object-cover"
+                          alt="Profile Picture"
+                        />
+                      ) : (
+                        <User className="h-full w-full p-4 text-accent-dark hover:text-white/80" />
+                      )}
+                    </Button>
+                  </div>
+                  <span className={isSelected ? "font-bold" : ""}>{getFullName(registration)}</span>
+                </VStack>
+              );
+            })}
+          </HStack>
 
-            {registration && (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
-                {required.length ? (
-                  required.map((task) => {
-                    const activity = getActivityForTask(registration, task.id);
-                    const isComplete = activity && isActivityComplete(activity);
-                    return (
-                      <Button
-                        key={`${registration.id}_${task.id}`}
-                        variant={activity ? (isComplete ? "success" : "warning") : "outline"}
-                        onClick={() =>
-                          onSelectPick({
-                            registration,
-                            task,
-                            activity
-                          })
-                        }
-                      >
-                        <span className="truncate text-sm">{task.name}</span>
-                      </Button>
-                    );
-                  })
-                ) : (
-                  <small className="text-muted-foreground">This assignee has no required activities right now.</small>
+          <VStack scrollY>
+            <motion.div layout="size">
+              <AnimatePresence mode="wait">
+                {registration && (
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                    {required.length ? (
+                      required.map((task) => {
+                        const activity = getActivityForTask(registration, task.id);
+                        const isComplete = activity && isActivityComplete(activity);
+                        return (
+                          <MotionButton
+                            key={`${registration.id}_${task.id}`}
+                            variant={activity ? (isComplete ? "success" : "warning") : "outline"}
+                            onClick={() =>
+                              onSelectPick({
+                                registration,
+                                task,
+                                activity
+                              })
+                            }
+                            initial={{ opacity: 0.6 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.4 }}
+                          >
+                            <span className="truncate text-sm">{task.name}</span>
+                          </MotionButton>
+                        );
+                      })
+                    ) : (
+                      <small className="text-muted-foreground">
+                        This assignee has no required activities right now.
+                      </small>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
+              </AnimatePresence>
+            </motion.div>
           </VStack>
 
-          <VStack
-            align="start"
-            gap={8}
-            className="border-t pt-4"
-          >
-            <HStack
-              align="center"
+          <motion.div layout="y">
+            <VStack
+              align="start"
               gap={8}
+              className="border-t pt-4"
             >
-              <Sparkles
-                size={16}
-                className="text-accent-dark"
+              <HStack
+                align="center"
+                gap={8}
+              >
+                <Sparkles
+                  size={16}
+                  className="text-accent-dark"
+                />
+                <span className="text-sm font-semibold">Log with AI</span>
+              </HStack>
+              <Textarea
+                placeholder="Paste anything here (emails, notes, call transcripts) and AI will log the relevant activities."
+                value={dump}
+                onChange={(event) => setDump(event.target.value)}
+                className="h-28"
+                data-testid="progress-ai-dump"
               />
-              <span className="text-sm font-semibold">Log with AI</span>
-            </HStack>
-            <Textarea
-              placeholder="Paste anything here (emails, notes, call transcripts) and AI will log the relevant activities."
-              value={dump}
-              onChange={(event) => setDump(event.target.value)}
-              className="h-28"
-              data-testid="progress-ai-dump"
-            />
-            <Button
-              disabled={!dump.trim()}
-              onClick={handleLogWithAi}
-              data-testid="progress-ai-submit"
-            >
-              Log with AI
-            </Button>
-          </VStack>
+              <Button
+                disabled={!dump.trim()}
+                onClick={handleLogWithAi}
+                data-testid="progress-ai-submit"
+              >
+                Log with AI
+              </Button>
+            </VStack>
+          </motion.div>
         </VStack>
       </VStack>
     </Modal>
