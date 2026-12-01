@@ -3,6 +3,9 @@ name: Build Docs
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    paths:
+      - "docs/**"
 
 jobs:
   build-docs:
