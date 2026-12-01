@@ -1,65 +1,80 @@
 App Preferences
 ================
 
-The preferences dashboard allows you to configure your account or app settings.
+The Preferences page lets you configure your account and application settings.
 
-You can visit this page by clicking the :bdg-primary:`Preferences` link on the navbar, or by visiting https://ypcep.org/preferences.
+Open it from the *Preferences* link in the sidebar, or visit ``https://ypcep.org/preferences``.
 
 .. image:: preferences-dashboard.png
 
+.. _Email Notifications:
 
-Email Notifications
-++++++++++++++++++++
+Email Preferences
++++++++++++++++++++
 
-Depending on your role, you may receive alerts and reminders to help you fulfill your responsibilities.
+The *Email Preferences* card controls which email types you receive.
 
-We try to be as unintrusive with out emails as possible, and provide concise and relevant information.
-If you feel we are sending too much, or want to see different email types, you can give feedback using the :bdg-primary:`Report Issue` button on the sidebar.
+The currently available options are:
 
-If you have questions, please contact us.
+* **New Registrations**: Be alerted when someone registers in your region.
+  This applies to Regional Specialists/Facilitators, Program Leaders, and administrators.
+* **Unreviewed Registrations**: Be alerted when a pending registration has not been reviewed.
+  Reminders are sent every three days and apply to reviewers.
+* **Assigned Activities**: Be alerted when a Coach or Mentor assigns you an activity.
+  This applies to Young Professionals.
+* **Release Notes**: Receive a summary of new application updates.
 
-We occasionally introduce new types of email alerts.
-Depending on your role, and the type of email, we may opt you in by default.
-For others, you may have to opt in manually at the preferences page.
+Check the options you want and press :bdg-primary:`Save Preferences`.
+
+We try to be as unintrusive with our emails as possible and provide concise, relevant information.
+If you feel we are sending too much, or want different email types, give feedback using the
+:bdg-primary:`Report Issue` button on the sidebar.
 
 .. note::
     Some emails cannot be unsubscribed from. These include:
 
     * Account emails, such as one-time login links
-    * Announcement written manually by program leaders
+    * Announcements written manually by program leaders
 
 .. warning::
     If you receive unwanted emails, or have issues unsubscribing, please **do not report the email as spam**.
-    It damages our email sending account, and causes problems for others in the program.
-    You can reach out to us directly and we'll happily resolve your issue.
+    It damages our email sending account and causes problems for others in the program.
+    Reach out to us directly and we will happily resolve the issue.
 
 Early Access Features
 ++++++++++++++++++++++
 
-Our developer team is constantly working to improve the application.
-You can try out some of our experimental features by enabling them in the "Early Access Features" section.
+Our developer team is constantly improving the application.
+You can try experimental features by enabling them in the *Early Access Features* card.
+
+The available features change over time.
+If no features are available, the card shows *No early access features are currently available.*
 
 .. warning::
     Early access features are in development and may be unstable or have unexpected behavior.
-    Some features may be unavailable based on your device or account role.
+    Some features may require a page refresh, and some may be unavailable based on your device or role.
 
 Privacy Settings
 +++++++++++++++++
 
-We use analytics to identify bugs and improve the platform.
-You can opt in or out at any time.
+The *Privacy Settings* card controls analytics and AI processing.
 
-We also use AI tools to process your registration data, give insights to leaders, and match you with coaches and mentors automatically.
-You can disable processing of your data at any time. However, it may take longer for you to progress through the program.
-Whenever possible, your personal data is anonymized or substituted before reaching the AI processor.
+* **Enable Analytics**: Allows cookies and similar technologies to analyze site performance and fix bugs.
+  You can change this choice at any time.
+* **Enable AI Processing**: Allows generative AI to process your data to provide summaries and insights.
+  Disabling this prevents others from finding you with the :ref:`Assistant`.
 
 See our privacy policy at https://ypcep.org/privacy-policy.
+
+.. note::
+    Disabling AI processing may affect how quickly you can be matched with a coach or mentor.
+    Whenever possible, personal data is anonymized or substituted before reaching the AI processor.
 
 Danger Zone
 ++++++++++++
 
-You may delete your account and all associated data at any time by clicking :bdg-danger:`Delete Account`.
-You will be asked for confirmation, then your data will be destroyed.
+The *Danger Zone* card lets you delete your account and all associated data.
+Press :bdg-danger:`Delete Account` and confirm when prompted.
 
 .. danger::
-    This action is irreversible, and cannot be recovered.
+    This action is irreversible and cannot be recovered.

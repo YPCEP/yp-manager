@@ -1,12 +1,11 @@
 Progress
-=========
+========
 
-The Progress section can be visited by pressing the corresponding link on the sidebar.
+The Progress section helps you track program completion.
+What you see depends on your role:
 
-**Coaches and leaders** will see the :ref:`assignment list/profiles <Assignment Profiles>` page.
-This is the list of Young Professionals, and their details.
-
-**Young Professionals** will see the :ref:`activity list <Activities>` page.
+* **Coaches and leaders** see the :ref:`Progress feed <Assignment Profiles>`, a list of the people they are assigned to and their activities.
+* **Young Professionals** see the :ref:`activity list <Activities>` for their own registration.
 
 .. toctree::
    :maxdepth: 1

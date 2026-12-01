@@ -1,5 +1,5 @@
 Features
-=========
+========
 
 Since some features are shared between roles, we have designated guides for each feature.
 
@@ -14,5 +14,6 @@ The currently available features are:
    progress/index.rst
    reports/index.rst
    management/index.rst
-   matcher/matcher.rst
+   assistant/assistant.rst
+   admin/index.rst
    preferences/index.rst

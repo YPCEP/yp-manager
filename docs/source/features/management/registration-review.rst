@@ -1,50 +1,74 @@
 Applicant Review
 ====================
 
-Roles that can access this feature:
+Roles that can access this feature include:
 
 * Regional Specialist
 * Regional Facilitator
 * Program Leader
+* Administrator
 
 The Applicant Review is a tab on the :ref:`Management` page.
-You will find a :ref:`Registration List` of pending users.
+It shows pending registrations that need to be reviewed before the applicant can access the platform.
 
-After pressing the "Manage" button for an applicant, you will see a page similar to a :ref:`Registration Detail`.
+.. image:: registration-review-list.png
+
+The table shows the applicant's group, name, email, industry, role, and submission date.
+Use the search bar or the column filters to find an application,
+then press :bdg-primary:`Review` in the Action column.
+
+Review Detail
+++++++++++++++
+
+After pressing *Review*, a page similar to a :ref:`Registration Detail` opens.
 
 .. image:: registration-review-detail.png
 
-Note that most of the information in the above image has been redacted.
+The page shows the applicant's registration data in a *Field* and *Value* table.
+You can edit or delete fields the same way you would on a normal registration.
+
+.. note::
+    Some fields, such as *First Name*, *Last Name*, *Email*, and *Region*, cannot be deleted.
 
 Review Sidebar
 ***************
 
-There is a sidebar on the right side of the screen. This sidebar allows you to:
+The sidebar on the right side of the screen contains the review tools.
 
-- Mark a registration as contacted.
-- Mark yourself as the one overseeing the onboarding (supervise).
-- Change the registration's group/region (Admins and Program Leaders only).
-- Leave comments, and optionally subscribe to future comments.
+*Quick Actions* contains:
 
-.. image:: registration-review-sidebar.png
+* **Has been contacted**: Toggle this once you have reached out to the applicant.
+  It updates the applicant's onboarding stage between *Uncontacted* and *Awaiting Response*.
+* **Supervise**: Mark yourself as the leader overseeing this applicant's onboarding.
+
+*Admin Actions* appears for administrators and Program Leaders.
+Use the *Group* dropdown to change the applicant's group or region.
+Changing the group may change which group leaders can access the registration.
+
+Below that, the *Comments* section lets you leave notes and subscribe to future comments.
 
 Actions
 ********
 
-At the bottom, you will find "Approve" and "Reject" buttons.
+At the bottom of the page, you will find :bdg-primary:`Approve` and :bdg-danger:`Reject` buttons.
 
 .. image:: registration-review-actions.png
 
-Pressing "Approve" will add the registration to the main :ref:`Registration List` for their role.
-Pressing "Reject" will remove the registration from the pending list, and it will no longer be visible in the application for anyone.
+Pressing :bdg-primary:`Approve` adds the registration to the main :ref:`Registration List` for their role
+and grants the applicant immediate access to the platform.
+The new registration's status defaults to *Underway*.
 
-.. note::
-   If the registrant is for a Coach and Mentor, the "Email" field will determine the email that person will need to access the application.
+Pressing :bdg-danger:`Reject` removes the registration from the pending list.
+The applicant will no longer be visible in the application.
 
 .. warning::
-   Approving a registration will immediately grant the registrant access to the application. **Carefully** review their details.
+   Approving a registration immediately grants the registrant access to the application. **Carefully** review their details.
 
-   You cannot undo a rejection. **You must** consider the reason for rejecting. Common reasons may be spam or abuse.
-   If the registration seems dangerous, please contact a program leader immediately.
+   You cannot undo a rejection. **You must** consider the reason for rejecting.
+   Common reasons may be spam or abuse.
+   If the registration seems dangerous, contact a program leader immediately.
 
    If you accidentally approve or reject an application without meaning to, also contact a program leader immediately.
+
+.. note::
+   For a Coach and Mentor registration, the *Email* field determines the email that person must use to access the application.
