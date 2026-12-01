@@ -5,34 +5,40 @@ Activity List
 ++++++++++++++
 
 The Activity List is a tab on the :ref:`Management` page.
-It shows a list of all the program participants' activities tht your account is allowed to view.
+It shows a list of all program participants' activities that your account is allowed to view.
 Depending on your role, this list may be empty.
-
-See the :ref:`Table Customization` guide for options on filtering or ordering rows.
 
 .. image:: activity-list.png
 
-From this page, you can view an activity's details by pressing the "Manage" button in the Actions column, or delete it with the "Delete" button.
+The table shows the person the activity is assigned to, who assigned it, the activity type, the date,
+and any notes. See the :ref:`Table Customization` guide for filtering, sorting, and column options.
+
+Press :bdg-primary:`View` in the Action column to open an activity.
+Press the red trash icon to delete an activity.
 
 .. warning::
-   Deleting an activity will remove it from both the activity list, as well as the :ref:`Registration Detail` pages for its participants.
-
+   Deleting an activity permanently removes it from the activity list and from the corresponding
+   :ref:`Registration Detail` pages.
 
 Activity Detail
 ++++++++++++++++
 
-After pressing "Manage", you will be taken to the activity's detail page.
-This page shows the activity's type, date, who it's assigned by/to, and the responses for the questions.
+After pressing *View*, you will be taken to the activity's detail page.
+This page shows the activity type, date, description, responses, and who it is assigned to.
 
 .. image:: activity-detail.png
 
-The name of the Young Professional the activity is assigned to is clickable, and will take you to their :ref:`Registration Detail`.
+The name of the Young Professional the activity is assigned to is clickable and opens their
+:ref:`Registration Detail`.
 
 Editing an Activity
 ********************
 
-You can edit an activity by pressing the pencil icon.
-You will see the same popup that displays when :ref:`logging an activity <Log Activity>`.
+Press the pencil icon next to *Activity Responses* to edit an activity.
+The same activity logger that appears when :ref:`logging an activity <Activities>` opens.
 
-If you need to edit notes, you can do so on the registrant's Registration Detail
-You would click  :ref:`Assign Activity`, enter the same activity type, then edit the notes or date.
+You can update responses and assigner notes, then press :bdg-primary:`Save activity`.
+
+.. note::
+   To change an activity's date or type, edit it from the registrant's registration instead.
+   In the :ref:`Quick Actions` panel, open the activity type and update the date or notes.

@@ -1,60 +1,65 @@
 Activities
 ===========
 
-The Activities page will show a list of all the activities required for the Young Professional to graduate.
-This is the default view for Young Professionals, as they cannot access the :ref:`Progress` page.
+The Activities page shows the activities required for a Young Professional to complete the program.
+This is the default view for Young Professionals, because they cannot access the :ref:`Progress feed <Assignment Profiles>`.
+Leaders can open the same view from a registration's *Activities* section.
 
 .. image:: activity-list.png
 
-Each activity will show as a card. The card will have a status badge to indicate the progress of the activity.
+Each activity appears as a card showing:
 
-The description of each activity will be visible, as well as the information/questions associated with the activity.
-If you have completed the activity, your responses will be visible.
+* The activity's name and category.
+* A status badge: *Completed* or *Incomplete*.
+* The activity description, which may include links.
+* The *Information required* list, with a checkmark next to each answered question.
+* Any notes left by the Coach or Mentor.
 
-If your coach or mentor has left notes on the activity, you will see their notes as well.
-
-Generally, an activity is completed in this order:
-
-1) A coach/mentor and young professional meet for the activity.
-
-2) The coach/mentor assigns the activity on the :ref:`Registration Detail` page (and optionally leaves notes).
-
-3) A young professional fills out the responses to the questions (the coach/mentor can optionally do this for them).
+If multiple activities of the same type exist, they are numbered, for example *Goal Setting (2)*.
 
 Statuses
-*********
-
-There are a few different statuses an activity can have.
++++++++++
 
 Completed
 ----------
 
-Activities are marked as completed when all the fields have responses.
+An activity is *Completed* when every question has a response.
 
 Incomplete
 -----------
 
-An assignment is incomplete if at least on of the following apply:
+An activity is *Incomplete* when at least one question is unanswered.
+This includes an activity that a Coach or Mentor assigned but the Young Professional has not started.
 
-* A coach/mentor has assigned an activity on the registration page, but the young professional has not responded to the fields.
+Logging an Activity
+++++++++++++++++++++
 
-* A young professional has completed some fields, but not all of them.
+If you have permission to manage activities, each card has an :bdg-primary:`Log Activity` button.
+Completed activities show :bdg-primary:`Edit Activity` instead.
 
-Todo
------
-
-The coach/mentor has not assigned an activity, and the young professional has not filled out any fields.
-
-
-Log Activity
-*************
-
-When you click to log or edit the activity, you will see a modal open.
+Pressing the button opens the activity logger.
 
 .. image:: log-activity.png
 
-At the top, you will see the name of the activity.
+On the left, answer the activity's questions under *Responses*.
+On the right, read the *Activity description* and add optional *Assigner notes*.
 
-The activity contents are below. On the left, you will see input fields for the activity's questions. The activity's description will be visible on the right.
+All questions must be answered for the activity to count as complete, but partial progress is saved.
+Press :bdg-primary:`Save activity` to save your changes, or :bdg-primary:`Discard changes` to discard unsaved edits.
 
-All fields must be filled to complete the activity, but partial progress will be saved when you click :bdg-primary:`Save and Log Activity`.
+.. note::
+    When you log an activity for the first time, a record is only created after you press *Save activity*.
+    Discarding a new activity leaves no record behind.
+
+Completing an Activity
++++++++++++++++++++++++
+
+Generally, an activity is completed in this order:
+
+1. A Coach/Mentor and Young Professional meet for the activity.
+2. The Coach/Mentor assigns the activity, optionally leaving notes.
+3. The Young Professional fills out the responses (the Coach/Mentor can do this for them).
+
+.. tip::
+    Coaches and Mentors can also log activities from the :ref:`Progress feed <Assignment Profiles>`.
+    The feed highlights the next required activity for each assignee.

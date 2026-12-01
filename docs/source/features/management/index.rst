@@ -1,13 +1,12 @@
 Management
 ===========
 
-The Management section of YP Manager provides tools for managing registrations, activities, assignments, and preferences.
-You can get here by pressing the "Management" button in the sidebar.
+The Management section provides tools for managing registrations, onboarding, activities, assignments, and applications.
+Open it from the *Management* link in the sidebar.
 
 .. image:: registration-list.png
 
-Your role will determine which tabs you can view.
-
+Your role determines which tabs you can view.
 The currently available management features are:
 
 .. toctree::
