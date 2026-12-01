@@ -15,7 +15,7 @@ help:
 
 # sphinx-autobuild
 livehtml:
-	sphinx-autobuild "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O) --port 8080
+	sphinx-autobuild -b dirhtml "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O) --port 8080
 
 # Use pip to install packages
 install:

@@ -8,7 +8,7 @@ RUN pip install -r docs/requirements.txt
 
 COPY ./docs ./docs
 
-RUN sphinx-build docs/source _build
+RUN sphinx-build docs/source -b dirhtml _build
 
 # Host files.
 
