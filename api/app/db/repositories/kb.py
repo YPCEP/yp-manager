@@ -1,7 +1,12 @@
 from typing import Any
 
 from app.db.models import KBContent
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from pydantic import Field
 from sqlalchemy import select
 
@@ -19,6 +24,7 @@ class KBContentQueryModel(QueryModel):
 class KnowledgeBaseRepository(
     GenericRepository[KBContentModel, KBContentQueryModel, KBContent]
 ):
+    @no_audit
     async def list(self, query: KBContentQueryModel) -> list[dict[str, str]]:
         stmt = (
             select(KBContent)

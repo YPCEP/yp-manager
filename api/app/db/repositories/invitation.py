@@ -1,7 +1,12 @@
 from datetime import UTC, datetime
 
 from app.db.models import Assignment, Invitation, Registration, Role, User
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from app.db.repositories.user import UserRepository
 from app.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
@@ -47,7 +52,11 @@ class PendingInvitationRepository(
 
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [PendingInvitationModel.model_validate(r) for r in results]
+            models = [PendingInvitationModel.model_validate(r) for r in results]
+            await self.audit_log(
+                [model.id for model in models], "pendinginvitation", "read"
+            )
+            return models
 
     async def delete(self, id: str) -> bool:
         writable_registrations = await self.utils.writable_registrations
@@ -65,10 +74,16 @@ class PendingInvitationRepository(
             if db_invitation.expiration >= datetime.now(UTC):
                 return False
 
+            before = PendingInvitationModel.model_validate(db_invitation)
+
             await session.delete(db_invitation)
             await session.commit()
 
             await InvalidateSummaryHook().evaluate(db_invitation.registration_id)
+
+            await self.audit_log(
+                db_invitation.id, "pendinginvitation", "delete", before
+            )
 
         return True
 
@@ -134,9 +149,19 @@ class PendingInvitationRepository(
             )
             session.add(invitation_db)
             await session.commit()
+            await session.refresh(invitation_db)
+
+            await self.audit_log(
+                invitation_db.id,
+                "pendinginvitation",
+                "create",
+                None,
+                PendingInvitationModel.model_validate(invitation_db),
+            )
 
             return invitation_db.id
 
+    @no_audit
     async def accept(self, model: PendingInvitationUpdateModel):
         async with self.session() as session:
             stmt = select(User).where(User.email == model.email)

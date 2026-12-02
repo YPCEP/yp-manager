@@ -75,6 +75,7 @@ class ConnectionRepository(
                     )
                 )
 
+            await self.audit_log([model.id for model in output], "connection", "read")
             return output
 
     async def request(self, data: ConnectionRequestModel) -> None:
@@ -107,6 +108,8 @@ class ConnectionRepository(
 
             await session.commit()
 
+            await self.audit_log(conn.id, "connection", "request")
+
     async def watch(self, candidate_registration_id: str, summary: str) -> str:
         """
         Creates a watching connection to a candidate.
@@ -130,4 +133,6 @@ class ConnectionRepository(
             )
             session.add(connection)
             await session.commit()
+
+            await self.audit_log(connection.id, "connection", "create")
             return "Successfully created connection."

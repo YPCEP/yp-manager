@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 from app.db.data_utils import DataUtils
 from app.db.repositories.activity import ActivityQueryModel, ActivityRepository
 from app.db.repositories.assignment import AssignmentQueryModel, AssignmentRepository
+from app.db.repositories.base import no_audit
 from app.db.repositories.comment import CommentQueryModel, CommentRepository
 from app.db.repositories.group import GroupRepository
 from app.db.repositories.registration import (
@@ -40,6 +41,7 @@ class ReportService(DataUtils):
 
         return registrations, group_map
 
+    @no_audit
     async def get_contacted_status(self) -> List[Dict[str, Any]]:
         # Raises UnauthorizedError when no valid token is supplied.
         await self.subject_id
@@ -76,6 +78,7 @@ class ReportService(DataUtils):
 
         return formatted_result
 
+    @no_audit
     async def get_general_status(self) -> List[Dict[str, Any]]:
         # Raises UnauthorizedError when no valid token is supplied.
         await self.subject_id
@@ -99,6 +102,7 @@ class ReportService(DataUtils):
 
         return formatted_result
 
+    @no_audit
     async def get_activity_timeline(self) -> List[Dict[str, Any]]:
         # Raises UnauthorizedError when no valid token is supplied.
         await self.subject_id

@@ -54,7 +54,9 @@ class TaskRepository(GenericRepository[TaskModel, TaskQueryModel, Task]):
 
         async with self.session() as session:
             tasks = await session.scalars(stmt)
-            return [TaskModel.model_validate(e) for e in tasks]
+            models = [TaskModel.model_validate(e) for e in tasks]
+            await self.audit_log([model.id for model in models], "task", "read")
+            return models
 
     async def set_completed(self, ids: typing.List[str], completed: bool):
         """
@@ -64,3 +66,5 @@ class TaskRepository(GenericRepository[TaskModel, TaskQueryModel, Task]):
             stmt = update(Task).where(Task.id.in_(ids)).values(completed=completed)
             await session.execute(stmt)
             await session.commit()
+
+        await self.audit_log(ids, "task", "update")

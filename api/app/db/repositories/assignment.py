@@ -87,6 +87,14 @@ class AssignmentRepository(
             await AssignmentCreatedHook().evaluate(db_assignment.id)
 
             await InvalidateSummaryHook().evaluate(db_assignment.child_id)
+
+            await self.audit_log(
+                db_assignment.id,
+                "assignment",
+                "create",
+                None,
+                AssignmentModel.model_validate(db_assignment),
+            )
             return db_assignment.id
 
     async def read(self, id: str) -> AssignmentModel | None:
@@ -112,6 +120,7 @@ class AssignmentRepository(
         async with self.session() as session:
             result = await session.scalar(stmt)
             if result:
+                await self.audit_log(id, "assignment", "read")
                 return AssignmentModel.model_validate(result)
             return None
 
@@ -130,6 +139,8 @@ class AssignmentRepository(
             if not db_assignment:
                 return False
 
+            before = AssignmentModel.model_validate(db_assignment)
+
             await session.delete(db_assignment)
 
             history = AssignmentHistory(
@@ -145,6 +156,8 @@ class AssignmentRepository(
             await session.commit()
 
             await InvalidateSummaryHook().evaluate(db_assignment.child_id)
+
+            await self.audit_log(db_assignment.id, "assignment", "delete", before)
 
         return True
 
@@ -174,7 +187,9 @@ class AssignmentRepository(
 
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [AssignmentModel.model_validate(r) for r in results]
+            models = [AssignmentModel.model_validate(r) for r in results]
+            await self.audit_log([model.id for model in models], "assignment", "read")
+            return models
 
     async def list_by_registrations(
         self, registration_ids: typing.List[str]
@@ -199,5 +214,11 @@ class AssignmentRepository(
                 assignments[registration.id].append(
                     AssignmentModel.model_validate(assignment)
                 )
+
+        await self.audit_log(
+            [model.id for items in assignments.values() for model in items],
+            "assignment",
+            "read",
+        )
 
         return [assignments[id_] for id_ in registration_ids]

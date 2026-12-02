@@ -6,6 +6,7 @@ from app.db.repositories.base import (
     DataModel,
     GenericRepository,
     QueryModel,
+    no_audit,
 )
 from pydantic import Field
 from sqlalchemy import delete, select
@@ -55,6 +56,7 @@ class AuditQueryModel(QueryModel):
 
 
 class AuditRepository(GenericRepository[AuditLogModel, AuditQueryModel, AuditLog]):
+    @no_audit
     async def record(
         self, log: AuditLogModel, link: LogUserLinkModel | None = None
     ) -> str:
@@ -77,6 +79,7 @@ class AuditRepository(GenericRepository[AuditLogModel, AuditQueryModel, AuditLog
             await session.commit()
             return db_log.id
 
+    @no_audit
     async def list_links(
         self, log_id: str, log_type: str = "audit"
     ) -> list[LogUserLinkModel]:
@@ -90,6 +93,7 @@ class AuditRepository(GenericRepository[AuditLogModel, AuditQueryModel, AuditLog
             results = await session.scalars(stmt)
             return [LogUserLinkModel.model_validate(r) for r in results]
 
+    @no_audit
     async def pseudonymize_user(self, user_id: str) -> int:
         """
         Remove every link pointing at a user, keeping the audit rows intact.
@@ -105,6 +109,7 @@ class AuditRepository(GenericRepository[AuditLogModel, AuditQueryModel, AuditLog
             await session.commit()
             return result.rowcount
 
+    @no_audit
     async def list(self, query: AuditQueryModel) -> list[AuditLogModel]:
         stmt = select(AuditLog).order_by(AuditLog.timestamp.desc(), AuditLog.id)
 
