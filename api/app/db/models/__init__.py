@@ -1,5 +1,6 @@
 from app.db.models.activity import Activity, ActivityHistory, ActivityType
 from app.db.models.assignment import Assignment, AssignmentHistory
+from app.db.models.audit import AuditLog, LogUserLink
 from app.db.models.chat import Chat
 from app.db.models.comment import Comment, CommentHistory, CommentSubscription
 from app.db.models.connection import Connection
