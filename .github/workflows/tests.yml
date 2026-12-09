@@ -2,7 +2,7 @@ name: E2E tests
 
 on:
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "staging" ]
 
 jobs:
   e2e:
