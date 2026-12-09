@@ -1,5 +1,10 @@
 from app.db.models import Registration, Role, User
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 
@@ -38,6 +43,10 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
             for result in results:
                 data = UserModel.model_validate(result)
                 outputs[data.registration_id] = data
+
+            await self.audit_log(
+                [model.id for model in outputs.values()], "user", "read"
+            )
             return [outputs.get(id_, None) for id_ in registration_ids]
 
     async def update_proxy(self, role: str) -> bool:
@@ -63,11 +72,22 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
             if not own_user:
                 return False
 
+            before = UserModel.model_validate(own_user)
+
             own_user.proxy_role_id = role
             await session.commit()
 
+            await self.audit_log(
+                own_user.id,
+                "user",
+                "update",
+                before,
+                UserModel.model_validate(own_user),
+            )
+
         return True
 
+    @no_audit
     async def get_id_by_email(self, email: str) -> str | None:
         """
         Gets a user ID by email address without checking authorization rules.
@@ -77,6 +97,7 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
         async with self.session() as session:
             return await session.scalar(stmt)
 
+    @no_audit
     async def create(
         self,
         email: str,
@@ -138,6 +159,8 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
             if not user:
                 return False
 
+            before = UserModel.model_validate(user)
+
             if user.registration_id:
                 await session.execute(
                     delete(Registration).where(Registration.id == user.registration_id)
@@ -145,5 +168,7 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
 
             await session.delete(user)
             await session.commit()
+
+            await self.audit_log(user_id, "user", "delete", before)
 
         return True

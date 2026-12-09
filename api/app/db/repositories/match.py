@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from app.db.models import (
     Group,
     GroupMemberLink,
@@ -8,10 +10,13 @@ from app.db.models import (
     Role,
     User,
 )
-from app.db.repositories.base import GenericRepository, QueryModel
+from app.db.repositories.base import GenericRepository, QueryModel, no_audit
 from app.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from pydantic import BaseModel
 from sqlalchemy import and_, delete, func, or_, select
+
+if TYPE_CHECKING:
+    from app.db.repositories.registration import RegistrationModel
 
 
 class MatchOutput(BaseModel):
@@ -98,6 +103,7 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
                 )
                 await session.execute(stmt)
                 await session.commit()
+                await self.audit_log(vote.target_id, "match", "vote")
                 return {"score": match_feedback.score, "weights": weights}
 
             weights[vote.field] = score
@@ -111,8 +117,10 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
                 match_feedback.score = -1
 
             await session.commit()
+            await self.audit_log(vote.target_id, "match", "vote")
             return {"score": match_feedback.score, "weights": weights}
 
+    @no_audit
     async def purge_matches(self, registration_id: str) -> None:
         """
         Purge cached matches.
@@ -127,6 +135,7 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
             await session.execute(stmt)
             await session.commit()
 
+    @no_audit
     async def search_candidates(
         self,
         target_id: str,
@@ -252,7 +261,10 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
         )
         async with self.session() as session:
             matches = await session.scalars(stmt)
-            return await self._create_output(list(matches))
+            outputs = await self._create_output(list(matches))
+
+        await self.audit_log([output.target_id for output in outputs], "match", "read")
+        return outputs
 
     async def my_matches(self) -> list[MatchOutput]:
         user_id = await self.utils.subject_id
@@ -281,5 +293,7 @@ class MatchRepository(GenericRepository[MatchOutput, MatchQueryModel, MatchCache
 
             unique_outputs.append(opt)
             seen_candidates.add(opt.candidate_id)
+
+        await self.audit_log([opt.target_id for opt in unique_outputs], "match", "read")
 
         return unique_outputs

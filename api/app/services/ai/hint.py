@@ -86,7 +86,7 @@ class AIHintService(AIService):
             for result in results
         ]
 
-        await repo.update(
+        await repo.update_system(
             RegistrationUpdateModel(
                 id=registration_id, hints=[h.model_dump() for h in hints]
             )

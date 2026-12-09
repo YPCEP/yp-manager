@@ -8,7 +8,12 @@ from app.db.models import (
     GroupMemberLink,
     Registration,
 )
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from sqlalchemy import delete, select
 
 
@@ -37,7 +42,9 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
 
         async with self.session() as session:
             groups = await session.scalars(stmt)
-            return [GroupModel.model_validate(u) for u in groups]
+            models = [GroupModel.model_validate(u) for u in groups]
+            await self.audit_log([model.id for model in models], "group", "read")
+            return models
 
     async def list_by_registrations(
         self, registration_ids: typing.List[str]
@@ -63,8 +70,15 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
         for member_id, group in results:
             groups[member_id].append(GroupModel.model_validate(group))
 
+        await self.audit_log(
+            [model.id for items in groups.values() for model in items],
+            "group",
+            "read",
+        )
+
         return [groups[id_] for id_ in registration_ids]
 
+    @no_audit
     async def leaders(self, id: str) -> typing.List[str]:
         """
         Get the registration ids of the leaders of this group,
@@ -84,6 +98,7 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
             registration_ids = await session.scalars(stmt)
             return list(registration_ids)
 
+    @no_audit
     async def members(self, id: str) -> typing.List[str]:
         """
         Get the registration ids of the members of this group,
@@ -129,6 +144,15 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
                     )
 
             await session.commit()
+            await session.refresh(db_group)
+
+            await self.audit_log(
+                db_group.id,
+                "group",
+                "create",
+                None,
+                GroupModel.model_validate(db_group),
+            )
             return db_group.id
 
     async def update(
@@ -145,6 +169,8 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
             db_group = await session.scalar(stmt)
             if not db_group:
                 return False
+
+            before = GroupModel.model_validate(db_group)
 
             if name:
                 db_group.name = name
@@ -178,6 +204,14 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
 
             await session.commit()
 
+            await self.audit_log(
+                db_group.id,
+                "group",
+                "update",
+                before,
+                GroupModel.model_validate(db_group),
+            )
+
         return True
 
     async def delete(self, id: str) -> bool:
@@ -188,6 +222,8 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
             db_group = await session.scalar(stmt)
             if not db_group:
                 return False
+
+            before = GroupModel.model_validate(db_group)
 
             await session.delete(db_group)
 
@@ -200,5 +236,7 @@ class GroupRepository(GenericRepository[GroupModel, GroupQueryModel, Group]):
             session.add(history)
 
             await session.commit()
+
+            await self.audit_log(db_group.id, "group", "delete", before)
 
         return True

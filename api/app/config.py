@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     environment: Environment = Environment.DEVELOPMENT
     is_testing: bool = False
 
+    audit_reads: bool = False
+
     session_key: str = Field(..., description="Secret key for session encoding")
     url_root: str | None
 
