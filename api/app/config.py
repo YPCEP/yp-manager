@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     session_key: str = Field(..., description="Secret key for session encoding")
     url_root: str | None
+    # Base URL of the external registration form application.
+    registration_form_root: str = "https://byums-mentoring.byu.edu"
 
     db_host: str = "localhost"
     db_port: int = 5432
@@ -42,7 +44,6 @@ class Settings(BaseSettings):
     s3_access_id: str | None = None
     s3_access_key: str | None = None
 
-    allow_registrations: bool = True
     registration_reminder_interval: int = Field(
         3, description="How often to send pending registration email reminders in days."
     )
@@ -52,9 +53,6 @@ class Settings(BaseSettings):
     linkedin_client_id: str | None = None
     linkedin_client_secret: str | None = None
 
-    captcha_api_key: str | None = None
-    captcha_site_key: str | None = None
-    captcha_project_id: str | None = None
     posthog_api_key: str | None = None
 
     email_domain: str = "localhost"
@@ -73,24 +71,6 @@ class Settings(BaseSettings):
 
     dev_auth_token: str | None = None
     dev_uid: str | None = None
-
-    @model_validator(mode="after")
-    def _require_production_settings(self):
-        """Fail fast when production is missing critical configuration."""
-        if self.environment != Environment.PRODUCTION:
-            return self
-
-        missing = [
-            name
-            for name in ("captcha_api_key", "captcha_project_id")
-            if not getattr(self, name)
-        ]
-        if missing:
-            raise ValueError(
-                f"Missing required production settings: {', '.join(missing)}."
-            )
-
-        return self
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

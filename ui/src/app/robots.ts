@@ -7,13 +7,7 @@ export default function robots(): MetadataRoute.Robots {
         rules: {
             userAgent: "*",
             disallow: "/",
-            allow: [
-                "/$",
-                "/young-professionals-registration",
-                "/coaches-registration",
-                "/privacy-policy",
-                "/terms-of-service"
-            ]
+            allow: ["/$", "/privacy-policy", "/terms-of-service"]
         },
         sitemap: `${SITE_URL}/sitemap.xml`
     };

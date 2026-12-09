@@ -207,10 +207,16 @@ const Landing = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <Link href="/young-professionals-registration">
+                <Link
+                  href="https://byums-mentoring.byu.edu/young-professionals-registration"
+                  target="_blank"
+                >
                   <DropdownMenuItem>Register as Young Professional</DropdownMenuItem>
                 </Link>
-                <Link href="/coaches-registration">
+                <Link
+                  href="https://byums-mentoring.byu.edu/coaches-registration"
+                  target="_blank"
+                >
                   <DropdownMenuItem>Register as Coach/Mentor</DropdownMenuItem>
                 </Link>
               </DropdownMenuContent>

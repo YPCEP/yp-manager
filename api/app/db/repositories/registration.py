@@ -14,24 +14,24 @@ from app.db.models import (
     Role,
     User,
 )
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel, no_audit
+from app.db.repositories.base import DataModel, GenericRepository, QueryModel
 from app.db.search import build_registration_search_terms
 from app.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.hooks.data_change import RegDataChangeHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import String, and_, delete, desc, func, null, or_, select
 
 
 class RegistrationModel(DataModel):
-    role_id: str
+    role_id: str = Field(exclude=True)
     status: str
     data: Any
     created_date: datetime
     modified_date: datetime
     summary: str | dict | None = None
     summary_concise: str | dict | None = None
-    hints: Any | None
+    hints: Any | None = Field(exclude=True)
     next_steps: str | None = None
 
 
@@ -77,7 +77,6 @@ class RegistrationUpdateModel(BaseModel):
 class RegistrationRepository(
     GenericRepository[RegistrationModel, RegistrationQueryModel, Registration]
 ):
-    @no_audit
     async def get_subscribers(
         self, registration_id: str
     ) -> list[RegistrationSubscriberModel]:
@@ -104,11 +103,9 @@ class RegistrationRepository(
         async with self.session() as session:
             result = await session.scalar(stmt)
             if result:
-                await self.audit_log(id, "registration", "read")
                 return RegistrationModel.model_validate(result)
             return None
 
-    @no_audit
     async def read_system(self, id: str) -> RegistrationModel | None:
         """
         Read a registration without authorization checks.
@@ -122,7 +119,6 @@ class RegistrationRepository(
                 return RegistrationModel.model_validate(result)
             return None
 
-    @no_audit
     async def read_by_email(self, email: str) -> RegistrationModel | None:
         """
         Gets a registration by email. System level, no auth check.
@@ -134,7 +130,6 @@ class RegistrationRepository(
                 return RegistrationModel.model_validate(result)
             return None
 
-    @no_audit
     async def create(
         self, role_id: str, data: dict, group_id: str | None, status: str
     ) -> str:
@@ -170,30 +165,6 @@ class RegistrationRepository(
         await RegDataChangeHook().evaluate(registration.id)
         return registration.id
 
-    async def create_represented(
-        self, role_id: str, data: dict, group_id: str | None
-    ) -> str:
-        """
-        Create a registration on behalf of someone else.
-        """
-
-        await self.utils.check_feature("create_registration")
-        writable_roles = await self.utils.writable_roles
-        accessible_groups = await self.utils.accessible_groups
-
-        if role_id not in writable_roles:
-            raise ForbiddenError("Forbidden")
-
-        if group_id and group_id not in accessible_groups:
-            if not self.utils.check_feature("allgroups", error_on_fail=False):
-                raise ForbiddenError("Forbidden")
-
-        registration_id = await self.create(role_id, data, group_id, "underway")
-
-        await RegDataChangeHook().evaluate(registration_id)
-        await self.audit_log(registration_id, "registration", "create")
-        return registration_id
-
     async def create_from_data(
         self, role_id: str, data: dict, error_on_duplicate: bool = True
     ) -> str:
@@ -223,13 +194,6 @@ class RegistrationRepository(
             await session.refresh(registration)
 
         await RegDataChangeHook().evaluate(registration.id)
-        await self.audit_log(
-            registration.id,
-            "registration",
-            "create",
-            None,
-            RegistrationModel.model_validate(registration),
-        )
         return registration.id
 
     async def multi_read(self, ids: list[str]) -> list[RegistrationModel | None]:
@@ -249,10 +213,8 @@ class RegistrationRepository(
                 data = RegistrationModel.model_validate(result)
                 outputs[data.id] = data
 
-            await self.audit_log(list(outputs.keys()), "registration", "read")
             return [outputs.get(id_) for id_ in ids]
 
-    @no_audit
     async def multi_read_system(self, ids: list[str]) -> list[RegistrationModel | None]:
         """
         Read multiple registrations without authorization checks.
@@ -357,11 +319,8 @@ class RegistrationRepository(
                 stmt = stmt.limit(query.limit)
 
             registrations = await session.scalars(stmt)
-            models = [RegistrationModel.model_validate(reg) for reg in registrations]
-            await self.audit_log([model.id for model in models], "registration", "read")
-            return models
+            return [RegistrationModel.model_validate(reg) for reg in registrations]
 
-    @no_audit
     async def has_subscriber(self, id: str, subscriber_id: str) -> bool:
         """
         Check if a certain user is a subscriber to the registration's comment's.
@@ -378,7 +337,6 @@ class RegistrationRepository(
         """Write changes to a registration, authorized for the current subject."""
         return await self._update(data, system=False)
 
-    @no_audit
     async def update_system(self, data: RegistrationUpdateModel) -> bool:
         """
         Write changes to a registration without authorization checks.
@@ -386,48 +344,6 @@ class RegistrationRepository(
         The modification history records no author.
         """
         return await self._update(data, system=True)
-
-    async def reassign_group(self, registration_id: str, group_id: str) -> bool:
-        """
-        Move a registration into the given group.
-
-        Replaces the registration's group membership explicitly instead of
-        mutating a lazily loaded relationship. The change is recorded in the
-        audit log and cached match data is invalidated.
-        """
-        await self.utils.check_feature("allgroups")
-
-        async with self.session() as session:
-            current_group_id = await session.scalar(
-                select(GroupMemberLink.group_id)
-                .where(GroupMemberLink.member_id == registration_id)
-                .limit(1)
-            )
-            db_group_id = await session.scalar(
-                select(Group.id).where(Group.id == group_id)
-            )
-
-            await session.execute(
-                delete(GroupMemberLink).where(
-                    GroupMemberLink.member_id == registration_id
-                )
-            )
-            if db_group_id:
-                session.add(
-                    GroupMemberLink(group_id=db_group_id, member_id=registration_id)
-                )
-
-            await session.commit()
-
-        await self.audit_log(
-            registration_id,
-            "registration",
-            "reassign_group",
-            DataModel(id=current_group_id),
-            DataModel(id=db_group_id),
-        )
-        await RegDataChangeHook().evaluate(registration_id)
-        return True
 
     async def _update(self, data: RegistrationUpdateModel, system: bool) -> bool:
         stmt = select(Registration).where(Registration.id == data.id)
@@ -440,11 +356,24 @@ class RegistrationRepository(
             db_registration = await session.scalar(stmt)
             if not db_registration:
                 return False
-            before = RegistrationModel.model_validate(db_registration)
 
             # Purge summaries now in case they are created/updated below.
             # If we don't, then updated summaries are instantly deleted.
             await InvalidateSummaryHook().evaluate(data.id)
+
+            if not system:
+                history = RegistrationHistory(
+                    status=db_registration.status,
+                    role_id=db_registration.role_id,
+                    data=db_registration.data,
+                    summary=db_registration.summary,
+                    summary_concise=db_registration.summary_concise,
+                    hints=db_registration.hints,
+                    next_steps=db_registration.next_steps,
+                    orig_id=db_registration.id,
+                    modified_by=await self.utils.subject_id,
+                )
+                session.add(history)
 
             if data.data:
                 # Validate data.
@@ -473,6 +402,22 @@ class RegistrationRepository(
             if data.next_steps is not None:
                 db_registration.next_steps = data.next_steps
 
+            if data.group:
+                await self.utils.check_feature("allgroups")
+
+                group_stmt = select(Group.id).where(Group.id == data.group)
+                db_group_id = await session.scalar(group_stmt)
+
+                # Replace the registration's group membership explicitly
+                # instead of mutating a lazily loaded relationship.
+                await session.execute(
+                    delete(GroupMemberLink).where(GroupMemberLink.member_id == data.id)
+                )
+                if db_group_id:
+                    session.add(
+                        GroupMemberLink(group_id=db_group_id, member_id=data.id)
+                    )
+
             if data.role:
                 # Users must not be able to change their own role, to prevent lockout.
                 if data.role != db_registration.role_id:
@@ -490,16 +435,7 @@ class RegistrationRepository(
 
             await session.commit()
 
-            if not system:
-                after = RegistrationModel.model_validate(db_registration)
-                await self.audit_log(
-                    db_registration.id, "registration", "update", before, after
-                )
-
-        if data.group:
-            await self.reassign_group(data.id, data.group)
-        else:
-            await RegDataChangeHook().evaluate(data.id)
+        await RegDataChangeHook().evaluate(data.id)
         return True
 
     async def activate(self, id: str) -> bool:
@@ -517,8 +453,6 @@ class RegistrationRepository(
 
             if db_registration.status != "pending":
                 return False
-
-            before = RegistrationModel.model_validate(db_registration)
 
             db_registration.status = "underway"
             db_registration.reminder_date = None
@@ -550,17 +484,8 @@ class RegistrationRepository(
             )
             session.add(person)
             await session.refresh(db_registration)
-
-        await self.audit_log(
-            db_registration.id,
-            "registration",
-            "update",
-            before,
-            RegistrationModel.model_validate(db_registration),
-        )
         return True
 
-    @no_audit
     async def purge_summaries(self, registration_id: str):
         stmt = select(Registration).where(Registration.id == registration_id)
         async with self.session() as session:
@@ -575,7 +500,6 @@ class RegistrationRepository(
 
             await session.commit()
 
-    @no_audit
     async def regenerate_features(self, registration_id: str):
         """
         Regenerate and update search vector.
@@ -650,10 +574,8 @@ class RegistrationRepository(
             if role_name:
                 clean_data["__Role"] = role_name
 
-            await self.audit_log(id, "registration", "read")
             return clean_data
 
-    @no_audit
     async def allows_ai(self, id: str) -> bool:
         """
         Check if the target registration permits AI data processing.
@@ -679,7 +601,6 @@ class RegistrationRepository(
 
         return True
 
-    @no_audit
     async def search_candidates(
         self, target_id: str, candidate_role: str, keywords: str
     ) -> List[str]:
@@ -773,11 +694,8 @@ class RegistrationRepository(
                     )
                 )
 
-            await self.audit_log([model.id for model in output], "registration", "read")
-
             return output
 
-    @no_audit
     async def list_unmatched(self) -> List[str]:
         stmt = (
             select(Registration.id)
@@ -793,7 +711,6 @@ class RegistrationRepository(
             registrations = await session.scalars(stmt)
             return list(registrations)
 
-    @no_audit
     async def mark_matched(self, id: str):
         stmt = select(Registration).where(Registration.id == id)
         async with self.session() as session:
@@ -802,7 +719,6 @@ class RegistrationRepository(
                 registration.matched_date = datetime.now(UTC)
                 await session.commit()
 
-    @no_audit
     async def list_leader_emails(
         self, group_id: str | None = None, alert_type: str = "new_registration"
     ) -> List[str]:

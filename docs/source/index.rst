@@ -21,7 +21,8 @@ That includes the following:
 
 Joining the Program as a Volunteer Coach and/or Mentor
 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
-To join the Young Professionals Career Engagement Program, you can visit https://ypcep.org/coaches-registration and complete the registration form.
+To join the Young Professionals Career Engagement Program, you can visit
+https://byums-mentoring.byu.edu/coaches-registration and complete the registration form.
 There is information at the top describing the responsibilities of each role.
 As you complete the form, use the *Register As* field to select which role you'd like to apply for.
 
