@@ -2,11 +2,18 @@ from app.db.models import Preferences, PreferencesHistory
 from app.db.repositories.base import DataModel, GenericRepository, QueryModel, no_audit
 from sqlalchemy import select
 
+DEFAULT_EMAIL_TYPES = [
+    "new_registration",
+    "new_registration_reminder",
+    "new_activity",
+    "release_notes",
+]
+
 
 class PreferenceModel(DataModel):
-    email_types: list[str] = []
-    enable_analytics: bool = False
-    allow_ai: bool = True
+    email_types: list[str] | None = DEFAULT_EMAIL_TYPES.copy()
+    enable_analytics: bool | None = False
+    allow_ai: bool | None = True
 
 
 class PreferencesQueryModel(QueryModel):
@@ -21,12 +28,13 @@ class PreferencesRepository(
         user_id = await self.utils.subject_id
 
         async with self.session() as session:
+
             stmt = select(Preferences).where(Preferences.user_id == user_id)
             db_preferences = await session.scalar(stmt)
-            if not db_preferences:
-                raise ValueError("No preferences found")
+            if db_preferences:
+                return PreferenceModel.model_validate(db_preferences)
 
-            return PreferenceModel.model_validate(db_preferences)
+            return PreferenceModel()
 
     async def update(self, preferences: PreferenceModel) -> bool:
         user_id = await self.utils.subject_id
