@@ -10,16 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
             priority: 1
         },
         {
-            url: `${SITE_URL}/young-professionals-registration`,
-            changeFrequency: "monthly",
-            priority: 0.9
-        },
-        {
-            url: `${SITE_URL}/coaches-registration`,
-            changeFrequency: "monthly",
-            priority: 0.9
-        },
-        {
             url: `${SITE_URL}/privacy-policy`,
             changeFrequency: "yearly",
             priority: 0.5

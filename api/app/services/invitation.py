@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 SESSION_KEY = settings.session_key
 URL_ROOT = settings.url_root
+FORM_ROOT = settings.registration_form_root
 
 
 class InvitationModel(BaseModel):
@@ -106,7 +107,7 @@ class InvitationService(AuthenticationService):
         template = env.get_template("assignment-invitation.html")
 
         template_data = {
-            "url": f"{URL_ROOT}/coaches-registration?invite={token}",
+            "url": f"{FORM_ROOT}/coaches-registration?invite={token}",
             "registration_name": f"{first_name} {last_name}",
             "inviter_name": inviter_name,
             "invitee_name": invitation.first_name,
