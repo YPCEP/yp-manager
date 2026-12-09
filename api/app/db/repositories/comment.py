@@ -11,6 +11,7 @@ from app.db.repositories.base import (
     DataModel,
     GenericRepository,
     QueryModel,
+    no_audit,
 )
 from app.exceptions import NotFoundError
 from app.hooks.comment_created import CommentCreatedHook
@@ -51,7 +52,9 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
 
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [CommentModel.model_validate(r) for r in results]
+            models = [CommentModel.model_validate(r) for r in results]
+            await self.audit_log([model.id for model in models], "comment", "read")
+            return models
 
     async def create(self, content: str, registration_id: str) -> str | None:
         writable_registrations = await self.utils.writable_registrations
@@ -82,6 +85,14 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
             await CommentCreatedHook().evaluate(db_comment.id)
             await InvalidateSummaryHook().evaluate(db_comment.registration_id)
 
+            await self.audit_log(
+                db_comment.id,
+                "comment",
+                "create",
+                None,
+                CommentModel.model_validate(db_comment),
+            )
+
             return db_comment.id
 
     async def subscribe(self, registration_id: str) -> bool:
@@ -101,6 +112,8 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
                 )
                 session.add(sub)
                 await session.commit()
+
+                await self.audit_log(registration_id, "comment", "subscribe")
         return True
 
     async def unsubscribe(self, registration_id: str) -> bool:
@@ -117,6 +130,8 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
             if existing:
                 await session.delete(existing)
                 await session.commit()
+
+                await self.audit_log(registration_id, "comment", "unsubscribe")
         return True
 
     async def delete(self, id: str) -> bool:
@@ -136,6 +151,8 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
             if not db_comment:
                 return False
 
+            before = CommentModel.model_validate(db_comment)
+
             await session.delete(db_comment)
 
             history = CommentHistory(
@@ -149,8 +166,11 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
             await session.commit()
 
             await InvalidateSummaryHook().evaluate(db_comment.registration_id)
+
+            await self.audit_log(db_comment.id, "comment", "delete", before)
             return True
 
+    @no_audit
     async def get_commenter_name(self, comment_id: str) -> str:
         async with self.session() as session:
             stmt = (

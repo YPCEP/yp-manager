@@ -3,7 +3,12 @@ from collections import defaultdict
 from typing import Any
 
 from app.db.models import Activity, ActivityHistory, ActivityType, Registration
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from app.hooks.activity_created import ActivityCreatedHook
 from app.hooks.data_change import RegDataChangeHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
@@ -41,6 +46,7 @@ class ActivityQueryModel(QueryModel):
 class ActivityTypeRepository(
     GenericRepository[ActivityTypeModel, ActivityTypeQueryModel, ActivityType]
 ):
+    @no_audit
     async def list_by_registrations(
         self, registration_ids: list[str]
     ) -> list[list[ActivityTypeModel]]:
@@ -96,6 +102,14 @@ class ActivityTypeRepository(
             session.add(db_activity_type)
             await session.commit()
             await session.refresh(db_activity_type)
+
+            await self.audit_log(
+                db_activity_type.id,
+                "activitytype",
+                "create",
+                None,
+                ActivityTypeModel.model_validate(db_activity_type),
+            )
             return db_activity_type.id
 
     async def update(
@@ -116,6 +130,8 @@ class ActivityTypeRepository(
             if not db_activity_type:
                 return False
 
+            before = ActivityTypeModel.model_validate(db_activity_type)
+
             if name is not None:
                 db_activity_type.name = name
             if description is not None:
@@ -131,6 +147,14 @@ class ActivityTypeRepository(
 
             await session.commit()
             await session.refresh(db_activity_type)
+
+            await self.audit_log(
+                id,
+                "activitytype",
+                "update",
+                before,
+                ActivityTypeModel.model_validate(db_activity_type),
+            )
 
             dependant_stmt = select(Activity.assigned_to_id).where(
                 Activity.activity_type_id == id
@@ -159,6 +183,8 @@ class ActivityTypeRepository(
                     db_activity_type.sort_order = index
 
             await session.commit()
+
+        await self.audit_log(ids, "activitytype", "update")
         return True
 
     async def delete(self, id: str) -> bool:
@@ -174,6 +200,8 @@ class ActivityTypeRepository(
             db_activity_type = await session.scalar(stmt)
             if not db_activity_type:
                 return False
+
+            before = ActivityTypeModel.model_validate(db_activity_type)
 
             dependant_stmt = select(Activity.assigned_to_id).where(
                 Activity.activity_type_id == id
@@ -192,6 +220,7 @@ class ActivityTypeRepository(
             await session.delete(db_activity_type)
             await session.commit()
 
+        await self.audit_log(id, "activitytype", "delete", before)
         return True
 
 
@@ -221,6 +250,7 @@ class ActivityRepository(
         async with self.session() as session:
             result = await session.scalar(stmt)
             if result:
+                await self.audit_log(id, "activity", "read")
                 return ActivityModel.model_validate(result)
             return None
 
@@ -278,6 +308,14 @@ class ActivityRepository(
 
             await InvalidateSummaryHook().evaluate(db_activity.assigned_to_id)
 
+            await self.audit_log(
+                db_activity.id,
+                "activity",
+                "create",
+                None,
+                ActivityModel.model_validate(db_activity),
+            )
+
             return db_activity.id
 
     async def update(
@@ -309,6 +347,8 @@ class ActivityRepository(
             db_activity = await session.scalar(stmt)
             if not db_activity:
                 return False
+
+            before = ActivityModel.model_validate(db_activity)
 
             if date:
                 db_activity.activity_date = date
@@ -347,6 +387,14 @@ class ActivityRepository(
 
             await InvalidateSummaryHook().evaluate(db_activity.assigned_to_id)
 
+            await self.audit_log(
+                db_activity.id,
+                "activity",
+                "update",
+                before,
+                ActivityModel.model_validate(db_activity),
+            )
+
         return True
 
     async def delete(self, id: str) -> bool:
@@ -368,6 +416,8 @@ class ActivityRepository(
             if not db_activity:
                 return False
 
+            before = ActivityModel.model_validate(db_activity)
+
             await session.delete(db_activity)
 
             history = ActivityHistory(
@@ -387,6 +437,8 @@ class ActivityRepository(
 
             await InvalidateSummaryHook().evaluate(db_activity.assigned_to_id)
 
+            await self.audit_log(db_activity.id, "activity", "delete", before, None)
+
         return True
 
     async def list(self, query: ActivityQueryModel) -> list[ActivityModel]:
@@ -405,4 +457,6 @@ class ActivityRepository(
 
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [ActivityModel.model_validate(r) for r in results]
+            models = [ActivityModel.model_validate(r) for r in results]
+            await self.audit_log([model.id for model in models], "activity", "read")
+            return models

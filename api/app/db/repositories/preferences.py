@@ -1,12 +1,19 @@
 from app.db.models import Preferences, PreferencesHistory
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import DataModel, GenericRepository, QueryModel, no_audit
 from sqlalchemy import select
+
+DEFAULT_EMAIL_TYPES = [
+    "new_registration",
+    "new_registration_reminder",
+    "new_activity",
+    "release_notes",
+]
 
 
 class PreferenceModel(DataModel):
-    email_types: list[str] | None = None
-    enable_analytics: bool | None = None
-    allow_ai: bool | None = None
+    email_types: list[str] | None = DEFAULT_EMAIL_TYPES.copy()
+    enable_analytics: bool | None = False
+    allow_ai: bool | None = True
 
 
 class PreferencesQueryModel(QueryModel):
@@ -16,26 +23,18 @@ class PreferencesQueryModel(QueryModel):
 class PreferencesRepository(
     GenericRepository[PreferenceModel, PreferencesQueryModel, Preferences]
 ):
+    @no_audit
     async def read_own(self) -> PreferenceModel:
         user_id = await self.utils.subject_id
 
         async with self.session() as session:
+
             stmt = select(Preferences).where(Preferences.user_id == user_id)
             db_preferences = await session.scalar(stmt)
             if db_preferences:
-                email_types = db_preferences.email_types
-                enable_analytics = db_preferences.enable_analytics
-                allow_ai = db_preferences.allow_ai
-            else:
-                email_types = []
-                enable_analytics = False
-                allow_ai = True
+                return PreferenceModel.model_validate(db_preferences)
 
-            return PreferenceModel(
-                email_types=email_types,
-                enable_analytics=enable_analytics,
-                allow_ai=allow_ai,
-            )
+            return PreferenceModel()
 
     async def update(self, preferences: PreferenceModel) -> bool:
         user_id = await self.utils.subject_id
@@ -46,6 +45,8 @@ class PreferencesRepository(
             if not db_preferences:
                 db_preferences = Preferences(user_id=user_id)
                 session.add(db_preferences)
+
+            before = PreferenceModel.model_validate(db_preferences)
 
             has_changes = False
 
@@ -74,5 +75,13 @@ class PreferencesRepository(
                 session.add(db_history)
 
             await session.commit()
+
+            await self.audit_log(
+                db_preferences.id,
+                "preferences",
+                "update",
+                before,
+                PreferenceModel.model_validate(db_preferences),
+            )
 
         return True

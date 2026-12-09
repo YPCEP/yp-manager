@@ -4,7 +4,12 @@ from typing import List
 
 from app.db.data_utils import DataUtils
 from app.db.models import Email, Registration, User
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from sqlalchemy import or_, select, update
 
 
@@ -51,7 +56,9 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
 
         async with self.session() as session:
             emails = await session.scalars(stmt)
-            return [EmailModel.model_validate(e) for e in emails]
+            models = [EmailModel.model_validate(e) for e in emails]
+            await self.audit_log([model.id for model in models], "email", "read")
+            return models
 
     async def list_for_registration(self, registration_id: str) -> List[EmailModel]:
         """
@@ -100,7 +107,9 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
             stmt = stmt.order_by(Email.sent_date.desc())
 
             emails = await session.scalars(stmt)
-            return [EmailModel.model_validate(email) for email in emails]
+            models = [EmailModel.model_validate(email) for email in emails]
+            await self.audit_log([model.id for model in models], "email", "read")
+            return models
 
     async def list_readable(self):
         own_id = await DataUtils(self.token).subject_id
@@ -116,8 +125,11 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
             )
 
             emails = await session.scalars(stmt)
-            return [EmailModel.model_validate(e) for e in emails]
+            models = [EmailModel.model_validate(e) for e in emails]
+            await self.audit_log([model.id for model in models], "email", "read")
+            return models
 
+    @no_audit
     async def get_readable_ids(self) -> List[str]:
         own_id = await DataUtils(self.token).subject_id
 
@@ -134,6 +146,7 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
             ids = await session.scalars(stmt)
             return list(ids)
 
+    @no_audit
     async def get_existing_uris(self, uris: typing.List[str]) -> List:
         """
         Check which of the supplied URIs exist in the database.
@@ -145,6 +158,7 @@ class EmailRepository(GenericRepository[EmailModel, EmailQueryModel, Email]):
 
             return list(set(existing_uris))
 
+    @no_audit
     async def set_indexed(self, ids: typing.List[str], is_indexed: bool):
         """
         Set email indexed status from a list of email IDs.

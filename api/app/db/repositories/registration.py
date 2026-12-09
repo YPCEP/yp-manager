@@ -165,29 +165,6 @@ class RegistrationRepository(
         await RegDataChangeHook().evaluate(registration.id)
         return registration.id
 
-    async def create_represented(
-        self, role_id: str, data: dict, group_id: str | None
-    ) -> str:
-        """
-        Create a registration on behalf of someone else.
-        """
-
-        await self.utils.check_feature("create_registration")
-        writable_roles = await self.utils.writable_roles
-        accessible_groups = await self.utils.accessible_groups
-
-        if role_id not in writable_roles:
-            raise ForbiddenError("Forbidden")
-
-        if group_id and group_id not in accessible_groups:
-            if not self.utils.check_feature("allgroups", error_on_fail=False):
-                raise ForbiddenError("Forbidden")
-
-        registration_id = await self.create(role_id, data, group_id, "underway")
-
-        await RegDataChangeHook().evaluate(registration_id)
-        return registration_id
-
     async def create_from_data(
         self, role_id: str, data: dict, error_on_duplicate: bool = True
     ) -> str:

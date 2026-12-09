@@ -1,12 +1,27 @@
+import contextvars
+import functools
+import types
 import typing
+import warnings
 from abc import ABC, abstractmethod
 from typing import get_args, get_origin
 
+from app.config import settings
 from app.db.data_utils import DataUtils
 from app.exceptions import UnauthorizedError
 from app.shared.db import DBCore
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete, select, update
+from sqlalchemy import select
+
+audit_has_logged_var: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "audit_has_logged", default=False
+)
+
+
+def no_audit(func):
+    """Mark a repository method as exempt from the audit-log guard."""
+    func.__no_audit__ = True
+    return func
 
 
 class BaseRepository(DBCore, ABC):
@@ -62,9 +77,7 @@ class GenericRepository[DM, QM, DB](BaseRepository):
         self._token = token
 
     def __init_subclass__(cls, **kwargs):
-        """
-        Use the generic arguments of the subclass to populate the DM, QM, and DB classes.
-        """
+        """..."""
         super().__init_subclass__(**kwargs)
 
         for base in getattr(cls, "__orig_bases__", []):
@@ -74,6 +87,35 @@ class GenericRepository[DM, QM, DB](BaseRepository):
                     cls.dm_cls = args[0]
                     cls.qm_cls = args[1]
                     cls.db_cls = args[2]
+
+        for name, raw_method in list(cls.__dict__.items()):
+            if (
+                not isinstance(raw_method, types.FunctionType)
+                or getattr(raw_method, "__no_audit__", False)
+                or name.startswith("_")
+                or name in ["token", "utils"]
+            ):
+                continue
+
+            @functools.wraps(raw_method)
+            async def wrapped_method(
+                wrp_self,
+                *wrp_args,
+                _method=raw_method,
+                _name=name,
+                **wrp_kwargs,
+            ):
+                audit_has_logged_var.set(False)
+                result = await _method(wrp_self, *wrp_args, **wrp_kwargs)
+
+                if not audit_has_logged_var.get():
+                    warnings.warn(
+                        f"Method {_name} in {cls.__name__} did not audit log!",
+                        stacklevel=2,
+                    )
+                return result
+
+            setattr(cls, name, wrapped_method)
 
     @property
     def token(self):
@@ -86,6 +128,51 @@ class GenericRepository[DM, QM, DB](BaseRepository):
     def utils(self) -> DataUtils:
         return DataUtils(self.token)
 
+    async def audit_log(
+        self,
+        id_: str | list[str],
+        resource_type: str,
+        action: typing.Literal["create", "read", "update", "delete"],
+        before: DM | None = None,
+        after: DM | None = None,
+    ):
+        if action == "read" and not settings.audit_reads:
+            audit_has_logged_var.set(True)
+            return
+
+        ids = [id_] if isinstance(id_, str) else list(id_)
+
+        # An empty batch has nothing to record, but still counts as handled so
+        # callers that produced no rows do not trip the audit guard.
+        if not ids:
+            audit_has_logged_var.set(True)
+            return
+
+        # Don't log system.
+        if not self._token:
+            return
+
+        # Prevent circular.
+        from app.services.audit import AuditEvent, AuditService
+
+        user_id = await self.utils.subject_id
+        role_id = await self.utils.subject_true_role
+        service = AuditService(self.token)
+
+        for target_id in ids:
+            event = AuditEvent(
+                user_id=user_id,
+                role_id=role_id,
+                target_type=resource_type,
+                target_id=target_id,
+                action=action,
+                before=before,
+                after=after,
+            )
+            await service.log(event)
+
+        audit_has_logged_var.set(True)
+
     async def create(self, obj: DM) -> str | None:
         """
         Create a row from a data model.
@@ -95,6 +182,8 @@ class GenericRepository[DM, QM, DB](BaseRepository):
             db_obj = self.db_cls(**obj.model_dump(exclude_unset=True))
             session.add(db_obj)
             await session.commit()
+
+            await self.audit_log(obj.id, self.db_cls.__name__, "create", None, obj)
 
             if hasattr(db_obj, "id"):
                 return db_obj.id
@@ -114,6 +203,9 @@ class GenericRepository[DM, QM, DB](BaseRepository):
 
             await session.commit()
 
+            # Ensure commit succeeded.
+            await self.audit_log(out_ids, self.db_cls.__name__, "create")
+
         if len(out_ids) > 0:
             return out_ids
 
@@ -124,7 +216,10 @@ class GenericRepository[DM, QM, DB](BaseRepository):
         async with self.session() as session:
             result = await session.scalar(stmt)
             if result:
-                return self.dm_cls.model_validate(result)
+                obj = self.dm_cls.model_validate(result)
+
+                await self.audit_log(obj.id, self.db_cls.__name__, "read")
+                return obj
             return None
 
     async def multi_read(self, ids: list[str]) -> list[DM | None]:
@@ -135,25 +230,40 @@ class GenericRepository[DM, QM, DB](BaseRepository):
             for result in results:
                 data = self.dm_cls.model_validate(result)
                 outputs[data.id] = data
+
+            await self.audit_log(list(outputs.keys()), self.db_cls.__name__, "read")
             return [outputs.get(id_, None) for id_ in ids]
 
     async def update(self, obj: DM | typing.Any) -> DM:
-        stmt = (
-            update(self.db_cls)
-            .where(self.db_cls.id == obj.id)
-            .values(**obj.model_dump(exclude_unset=True))
-        )
+        stmt = select(self.db_cls).where(self.db_cls.id == obj.id)
         async with self.session() as session:
-            await session.execute(stmt)
+            result = await session.scalar(stmt)
+            if not result:
+                raise ValueError("Cannot update nonexistent row")
+
+            before = self.dm_cls.model_validate(result)
+
+            db_obj = self.db_cls(**obj.model_dump(exclude_unset=True))
+            await session.merge(db_obj)
             await session.commit()
+
+            await self.audit_log(result.id, self.db_cls.__name__, "update", before, obj)
             return obj
 
     async def delete(self, id: str) -> bool:
-        stmt = delete(self.db_cls).where(self.db_cls.id == id)
+        stmt = select(self.db_cls).where(self.db_cls.id == id)
         async with self.session() as session:
-            result = await session.execute(stmt)
+            result = await session.scalar(stmt)
+            if not result:
+                raise ValueError("Cannot delete nonexistent row")
+
+            before = self.dm_cls.model_validate(result)
+
+            session.delete(result)
             await session.commit()
-            return result.rowcount > 0
+
+            await self.audit_log(result.id, self.db_cls.__name__, "delete", before)
+            return True
 
     async def list(self, query: QM) -> list[DM]:
         """
@@ -170,4 +280,10 @@ class GenericRepository[DM, QM, DB](BaseRepository):
             stmt = stmt.limit(query.limit)
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [self.dm_cls.model_validate(r) for r in results]
+            data = [self.dm_cls.model_validate(r) for r in results]
+
+            await self.audit_log(
+                [model.id for model in data], self.db_cls.__name__, "read"
+            )
+
+            return data

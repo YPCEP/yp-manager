@@ -10,7 +10,12 @@ from app.db.models import (
     Role,
     User,
 )
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from app.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from pydantic import Field
 from sqlalchemy import func, or_, select, update
@@ -36,6 +41,7 @@ class RoleQueryModel(QueryModel):
 
 
 class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
+    @no_audit
     async def count(self, ids: list[str]) -> list[int]:
         """
         Count the number of roles matching the given IDs.
@@ -99,6 +105,14 @@ class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
             await session.commit()
             await session.refresh(db_role)
 
+            await self.audit_log(
+                db_role.id,
+                "role",
+                "create",
+                None,
+                RoleModel.model_validate(db_role),
+            )
+
             return db_role.id
 
     async def update(
@@ -122,6 +136,8 @@ class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
             # Locked roles are completely immutable.
             if db_role.locked:
                 raise ForbiddenError("This role is locked and cannot be changed.")
+
+            before = RoleModel.model_validate(db_role)
 
             if name is not None and name != db_role.name:
                 if not name:
@@ -151,6 +167,14 @@ class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
                 db_role.match_roles = match_roles
 
             await session.commit()
+
+            await self.audit_log(
+                id,
+                "role",
+                "update",
+                before,
+                RoleModel.model_validate(db_role),
+            )
             return True
 
     async def delete(self, id: str) -> bool:
@@ -171,8 +195,12 @@ class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
                     "This role is in use. Migrate its registrations to another role first."
                 )
 
+            before = RoleModel.model_validate(db_role)
+
             await session.delete(db_role)
             await session.commit()
+
+            await self.audit_log(id, "role", "delete", before)
             return True
 
     async def merge(self, source_id: str, target_id: str) -> bool:
@@ -264,6 +292,8 @@ class RoleRepository(GenericRepository[RoleModel, RoleQueryModel, Role]):
             )
 
             await session.commit()
+
+            await self.audit_log(source_id, "role", "merge")
             return True
 
     async def _in_use(self, session, id: str) -> bool:

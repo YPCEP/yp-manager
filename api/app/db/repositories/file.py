@@ -8,7 +8,12 @@ from typing import List
 from app.config import settings
 from app.db.data_utils import DataUtils
 from app.db.models import File, Registration
-from app.db.repositories.base import DataModel, GenericRepository, QueryModel
+from app.db.repositories.base import (
+    DataModel,
+    GenericRepository,
+    QueryModel,
+    no_audit,
+)
 from app.exceptions import BadRequestError, NotFoundError
 from app.services.auth.authorization import AuthorizationService
 from app.shared.s3 import S3Core
@@ -73,6 +78,7 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
         subject_id = await DataUtils(self.token).subject_id
         return await self._create(registration_id, files, subject_id=subject_id)
 
+    @no_audit
     async def create_system(
         self, registration_id: str, files: list[UploadFile]
     ) -> list[str]:
@@ -139,6 +145,15 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                 # Commit each time. If we didn't, and an error occurred on a single file, no files would be tracked.
                 await session.commit()
 
+                if subject_id is not None:
+                    await self.audit_log(
+                        db_file.id,
+                        "file",
+                        "create",
+                        None,
+                        FileModel.model_validate(db_file),
+                    )
+
         return created_files
 
     async def _list(
@@ -190,7 +205,10 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
 
         async with self.session() as session:
             results = await session.scalars(stmt)
-            return [FileModel.model_validate(result) for result in results]
+            models = [FileModel.model_validate(result) for result in results]
+
+            await self.audit_log([model.id for model in models], "file", "read")
+            return models
 
     async def list(self, query: FileQueryModel) -> list[FileModel]:
         """
@@ -220,6 +238,8 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
             if not db_file:
                 raise NotFoundError("File not found or inaccessible")
 
+            before = FileModel.model_validate(db_file)
+
             if db_file.s3_key:
                 self.s3_client().delete_object(
                     Bucket=settings.s3_bucket_name, Key=db_file.s3_key
@@ -232,6 +252,9 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
             await session.delete(db_file)
             await session.commit()
 
+            await self.audit_log(file_id, "file", "delete", before)
+
+    @no_audit
     async def purge_expired_files(self) -> int:
         """
         Delete files whose scheduled deletion date has passed, from

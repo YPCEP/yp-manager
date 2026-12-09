@@ -66,7 +66,9 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
         stmt = stmt.order_by(Chat.created_date.desc())
         async with self.session() as session:
             chats = await session.scalars(stmt)
-            return [ChatModel.model_validate(chat) for chat in chats]
+            models = [ChatModel.model_validate(chat) for chat in chats]
+            await self.audit_log([model.id for model in models], "chat", "read")
+            return models
 
     async def list_all(self, query: ChatAdminQueryModel) -> List[ChatAdminModel]:
         """List every chat in the system, across all users."""
@@ -98,7 +100,7 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
 
         async with self.session() as session:
             rows = (await session.execute(stmt)).all()
-            return [
+            models = [
                 ChatAdminModel(
                     id=chat.id,
                     user_id=chat.user_id,
@@ -112,6 +114,9 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
                 )
                 for chat, user in rows
             ]
+
+            await self.audit_log([model.id for model in models], "chat", "read")
+            return models
 
     async def read_admin(self, id: str) -> ChatAdminModel | None:
         """
@@ -131,7 +136,7 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
                 return None
 
             chat, user = row
-            return ChatAdminModel(
+            model = ChatAdminModel(
                 id=chat.id,
                 user_id=chat.user_id,
                 type=chat.type,
@@ -142,6 +147,8 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
                 user_email=user.email,
                 registration_id=user.registration_id,
             )
+            await self.audit_log(model.id, "chat", "read")
+            return model
 
     async def read(self, id: str) -> ChatModel | None:
         user_id = await self.utils.subject_id
@@ -150,6 +157,7 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
         async with self.session() as session:
             chat = await session.scalar(stmt)
             if chat:
+                await self.audit_log(id, "chat", "read")
                 return ChatModel.model_validate(chat)
             return None
 
@@ -160,6 +168,11 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
         async with self.session() as session:
             session.add(chat)
             await session.commit()
+            await session.refresh(chat)
+
+            await self.audit_log(
+                chat.id, "chat", "create", None, ChatModel.model_validate(chat)
+            )
             return chat.id
 
     async def update(self, data: ChatUpdateModel) -> bool:
@@ -173,6 +186,16 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
             if not chat:
                 raise NotFoundError("Chat not found")
 
+            before = ChatModel.model_validate(chat)
+
             chat.messages = data.messages
             await session.commit()
+
+            await self.audit_log(
+                chat.id,
+                "chat",
+                "update",
+                before,
+                ChatModel.model_validate(chat),
+            )
             return True

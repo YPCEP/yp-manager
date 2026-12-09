@@ -176,7 +176,9 @@ class RegistrationData:
         the provided model data.
         """
         return cls(
-            **model.model_dump(exclude={"summary", "summary_concise", "next_steps"})
+            **model.model_dump(
+                exclude={"summary", "summary_concise", "next_steps", "hints", "role_id"}
+            )
         )
 
     @strawberry.field()
