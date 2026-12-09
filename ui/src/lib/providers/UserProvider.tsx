@@ -27,16 +27,7 @@ const UserContext = createContext<UserContextData>(defaultUserContext);
 // The paths that unauthenticated visitors are allowed to view. Everything else
 // redirects to the landing page. This must include every route outside the
 // authenticated area, since the provider is mounted once in the root layout.
-const PUBLIC_PATHS = [
-  "/",
-  "/login/email-success",
-  "/logout",
-  "/coaches-registration",
-  "/young-professionals-registration",
-  "/register-success",
-  "/privacy-policy",
-  "/terms-of-service"
-];
+const PUBLIC_PATHS = ["/", "/login/email-success", "/logout", "/privacy-policy", "/terms-of-service"];
 
 const UserProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();

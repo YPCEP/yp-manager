@@ -9,7 +9,6 @@ from app.routers.ai import router as ai_router
 from app.routers.auth import router as auth_router
 from app.routers.connect import router as connect_router
 from app.routers.dev import router as dev_router
-from app.routers.forms import router as form_router
 from app.routers.invitation import router as invite_router
 from app.routers.matcher import router as matcher_router
 from app.routers.preferences import router as preferences_router
@@ -44,7 +43,6 @@ app = FastAPI(
 app.include_router(graphql_app, prefix="/graphql")
 app.include_router(ai_router)
 app.include_router(auth_router)
-app.include_router(form_router)
 app.include_router(uploads_router)
 app.include_router(matcher_router)
 app.include_router(connect_router)

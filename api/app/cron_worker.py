@@ -43,6 +43,14 @@ async def main():
     )
 
     scheduler.add_job(
+        cron.new_registration_alert,
+        trigger=IntervalTrigger(minutes=1),
+        id="new_registration_alert",
+        name="New Registration Alert Job",
+        **job_defaults,
+    )
+
+    scheduler.add_job(
         cron.email_ingest,
         trigger=IntervalTrigger(seconds=30),
         id="email_ingest",
