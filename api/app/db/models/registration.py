@@ -57,6 +57,10 @@ class Registration(Base):
         default=text("NOW() + INTERVAL '3 days'"),  # 3 days from now
         nullable=True,
     )  # When to send a pending alert email
+    notification_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )  # When the new registration alert was sent, or None if not yet sent
 
     # Relationships
 
