@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TopbarContext } from "@/features/navbar/Topbar";
+import { MyRegistration } from "@/features/registration/MyRegistration";
 import { deleteAccount, getPreferences, updatePreferences } from "@/lib/api/preferences";
 import { AppContext } from "@/lib/providers/AppProvider";
 import { storageGet, storageSet } from "@/lib/storage";
@@ -383,11 +384,17 @@ const Preferences = () => {
   return (
     <>
       <div className="main-content">
-        <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2">
-          <EmailPreferences />
-          <EarlyAccessFeatures />
-          <PrivacySettings />
-          <AccountSettings />
+        <div className="mx-auto grid items-start gap-6 xl:grid-cols-2">
+          <VStack
+            gap={24}
+            className="row-start-2 xl:row-start-1 max-w-160"
+          >
+            <EmailPreferences />
+            <EarlyAccessFeatures />
+            <PrivacySettings />
+            <AccountSettings />
+          </VStack>
+          <MyRegistration />
         </div>
       </div>
     </>
