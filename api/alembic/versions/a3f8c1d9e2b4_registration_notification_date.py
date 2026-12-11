@@ -10,7 +10,7 @@ endpoint, which sent the alert immediately, so they are backfilled with
 their created date to avoid re-alerting.
 
 Revision ID: a3f8c1d9e2b4
-Revises: e7c1a9b4d2f0
+Revises: 3f8a1c2d9b4e
 Create Date: 2026-12-15 12:00:00.000000
 
 """
@@ -22,7 +22,7 @@ from alembic import context, op
 
 # revision identifiers, used by Alembic.
 revision: str = "a3f8c1d9e2b4"
-down_revision: Union[str, Sequence[str], None] = "e7c1a9b4d2f0"
+down_revision: Union[str, Sequence[str], None] = "3f8a1c2d9b4e"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
