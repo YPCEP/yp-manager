@@ -4,13 +4,13 @@ from app.db.repositories.registration import (
     RegistrationRepository,
     RegistrationUpdateModel,
 )
+from app.exceptions import NotFoundError
 from app.services.ai.agents.registration import (
     ConciseSummary,
     registration_next_steps_agent,
     registration_summary_agent,
 )
 from app.services.ai.ai import AIService
-from fastapi import HTTPException
 
 
 class AISummaryService(AIService):
@@ -45,7 +45,7 @@ class AISummaryService(AIService):
             )
         ).data.get("registration")
         if not registration:
-            raise HTTPException(404, "Registration not found")
+            raise NotFoundError("Registration not found")
 
         return registration
 
@@ -66,7 +66,7 @@ class AISummaryService(AIService):
         # Check cache
         registration = await repo.read(registration_id)
         if not registration:
-            raise HTTPException(404, "Registration not found")
+            raise NotFoundError("Registration not found")
 
         cached_summary = (
             registration.summary_concise if concise else registration.summary
@@ -110,7 +110,7 @@ class AISummaryService(AIService):
         # Check cache
         registration = await repo.read(registration_id)
         if not registration:
-            raise HTTPException(404, "Registration not found")
+            raise NotFoundError("Registration not found")
 
         if registration.next_steps:
             return registration.next_steps

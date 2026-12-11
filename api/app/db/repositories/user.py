@@ -166,9 +166,10 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
                     delete(Registration).where(Registration.id == user.registration_id)
                 )
 
+            # In this case, log first for internal audit queries against user data.
+            await self.audit_log(user_id, "user", "delete", before)
+
             await session.delete(user)
             await session.commit()
-
-            await self.audit_log(user_id, "user", "delete", before)
 
         return True

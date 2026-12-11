@@ -6,9 +6,9 @@ from app.db.repositories.registration import (
     RegistrationRepository,
     RegistrationUpdateModel,
 )
+from app.exceptions import NotFoundError
 from app.services.ai.agents.hint import hint_registration_agent
 from app.services.ai.ai import AIService
-from fastapi import HTTPException
 from pydantic import BaseModel
 
 
@@ -30,7 +30,7 @@ class AIHintService(AIService):
 
         registration = await repo.read(registration_id)
         if not registration:
-            raise HTTPException(404, "Registration not found")
+            raise NotFoundError("Registration not found")
 
         if registration.hints:
             return [AIHint(**h) for h in registration.hints]
@@ -62,7 +62,7 @@ class AIHintService(AIService):
             )
         ).data.get("registration")
         if not registration_data:
-            raise HTTPException(404, "Registration not found")
+            raise NotFoundError("Registration not found")
 
         agent = await hint_registration_agent()
         results = (

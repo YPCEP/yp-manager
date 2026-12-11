@@ -40,7 +40,6 @@ from app.gql.types import (
 )
 from app.shared.analytics import posthog_client
 from graphql import GraphQLError
-from starlette.exceptions import HTTPException
 from strawberry.extensions import SchemaExtension
 
 
@@ -124,8 +123,10 @@ class MaskErrors(SchemaExtension):
         if result.errors:
             out_errors = []
             for error in result.errors:
+                posthog_client.capture_exception(error.original_error)
+
                 # Pass through errors that carry intentional user-facing messages.
-                if isinstance(error.original_error, (HTTPException, AppException)):
+                if isinstance(error.original_error, AppException):
                     out_errors.append(error)
                     continue
 
@@ -133,8 +134,6 @@ class MaskErrors(SchemaExtension):
                 if settings.environment == Environment.DEVELOPMENT:
                     out_errors.append(error)
                     continue
-
-                posthog_client.capture_exception(error.original_error)
 
                 out_errors.append(GraphQLError("An unexpected error occurred."))
             result.errors = out_errors
