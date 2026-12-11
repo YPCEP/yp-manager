@@ -4,7 +4,6 @@ from app.config import Environment, settings
 from app.db.data_utils import DataUtils
 from app.db.repositories.file import (
     FileContentsModel,
-    FileModel,
     FileQueryModel,
     FileRepository,
 )
@@ -17,7 +16,6 @@ from app.gql.contexts import DataLoaderContext
 from app.gql.schemas import schema
 from app.services.ai.task import AITaskService
 from app.shared.ai import AICore, get_ai_core
-from starlette.exceptions import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -45,10 +43,10 @@ async def _gql_query(ctx, query: str, variables: dict | None = None):
         query, variable_values=variables, context_value=gql_context
     )
     if result.errors:
-        # Preserve HTTP and domain errors so tool error handling can report them.
+        # Preserve errors so tool error handling can report them.
         for error in result.errors:
             original = getattr(error, "original_error", None)
-            if isinstance(original, (HTTPException, AppException)):
+            if isinstance(original, AppException):
                 raise original
         raise ValueError(result.errors)
     return result
