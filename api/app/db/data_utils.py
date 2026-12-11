@@ -35,7 +35,7 @@ class DataUtils(DBCore):
         """
         if not self._subject_id:
             if self.token is None:
-                raise UnauthorizedError("Missing authentication token")
+                raise UnauthorizedError("Please log in")
 
             try:
                 data = jwt.decode(
@@ -43,12 +43,12 @@ class DataUtils(DBCore):
                 )
                 user_id = data.get("user_id")
                 if user_id is None:
-                    raise UnauthorizedError("Invalid authentication token")
+                    raise UnauthorizedError("Please log in again")
 
                 self._subject_id = user_id
 
             except jwt.exceptions.PyJWTError:
-                raise UnauthorizedError("Invalid authentication token")
+                raise UnauthorizedError("Please log in again")
 
         return self._subject_id
 

@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from app.config import settings
 from app.db.data_utils import DataUtils
+from app.db.repositories.registration import RegistrationRepository
 from app.db.repositories.user import UserRepository
 from app.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from app.services.auth.providers import auth_dev, oauth_google, oauth_linkedin
@@ -40,7 +41,7 @@ EMAIL_PATTERN = re.compile(r"[^@]+@[^@]+\.[^@]+")
 
 
 class AuthenticationService(DataUtils, EmailCore):
-    def __init__(self, token: str | None):
+    def __init__(self, token: str | None = None):
         DataUtils.__init__(self, token)
         EmailCore.__init__(self)
 
@@ -63,29 +64,30 @@ class AuthenticationService(DataUtils, EmailCore):
         """
         return await DataUtils(token).subject_id
 
-    def _login_response(self, user_id: str, *, secure: bool = True) -> RedirectResponse:
+    def _login_response(
+        self, user_id: str, secure: bool = True, url: str = "/dashboard"
+    ) -> RedirectResponse:
         """
         Create the dashboard redirect for a successful login, with the
         session JWT set as an HttpOnly cookie.
         :param user_id: The user to log in.
         :param secure: Whether to set the Secure cookie flag. Only dev logins disable it.
+        :param url: The URL to redirect to (defaults to `/dashboard`).
         """
         token = self._create_jwt(user_id)
-        response = RedirectResponse(
-            f"{URL_ROOT}/dashboard", status_code=status.HTTP_303_SEE_OTHER
-        )
+        response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
         response.set_cookie(
             key="token", value=token, httponly=True, samesite="strict", secure=secure
         )
 
         return response
 
-    async def upsert_user(
+    async def _upsert_user(
         self,
         provider: str,
         email: str,
-        first_name: str,
-        last_name: str,
+        first_name: str | None = None,
+        last_name: str | None = None,
         avatar_uri: str | None = None,
     ):
         """
@@ -103,12 +105,25 @@ class AuthenticationService(DataUtils, EmailCore):
         if not email:
             raise BadRequestError("An email must be supplied to upsert user")
 
-        repository = UserRepository(self.token)
+        user_id = await UserRepository().get_id_by_email(email)
+        if user_id:
+            return self._login_response(user_id)
 
-        user_id, _ = await repository.create(
-            email, first_name, last_name, provider, avatar_uri
+        registration = await RegistrationRepository().read_by_email(email)
+        if not registration:
+            return RedirectResponse("/?error=registration-not-found")
+
+        # Try to get names from registration data if they aren't provided.
+        # This is used on the email callback where only an email exists.
+        if not first_name:
+            first_name = registration.data.get("First Name", "Unknown")
+        if not last_name:
+            last_name = registration.data.get("Last Name", "Unknown")
+
+        user = await UserRepository().create(
+            registration.id, email, first_name, last_name, provider, avatar_uri
         )
-        return user_id
+        return self._login_response(user.id, url="/preferences")
 
     async def redirect_linkedin(self, request: Request) -> RedirectResponse:
         """
@@ -117,7 +132,7 @@ class AuthenticationService(DataUtils, EmailCore):
         :param request: The incoming FastAPI request object.
         :returns RedirectResponse: A Starlette `RedirectResponse` object configured to redirect to LinkedIn's OAuth.
         """
-        callback_url = f"{URL_ROOT}/api/auth/callback/linkedin"
+        callback_url = "/api/auth/callback/linkedin"
 
         return await oauth_linkedin.oauth.linkedin.authorize_redirect(
             request, callback_url
@@ -147,15 +162,13 @@ class AuthenticationService(DataUtils, EmailCore):
         token = await oauth_linkedin.oauth.linkedin.authorize_access_token(request)
 
         user_info = token.get("userinfo")
-        user_id = await self.upsert_user(
+        return await self._upsert_user(
             "linkedin",
             email=user_info["email"],
             first_name=user_info.get("given_name", ""),
             last_name=user_info.get("family_name", ""),
             avatar_uri=user_info.get("picture"),
         )
-
-        return self._login_response(user_id)
 
     @staticmethod
     async def redirect_google(request: Request) -> RedirectResponse:
@@ -182,15 +195,13 @@ class AuthenticationService(DataUtils, EmailCore):
         token = await oauth_google.oauth.google.authorize_access_token(request)
 
         user_info = token["userinfo"]
-        user_id = await self.upsert_user(
+        return await self._upsert_user(
             "google",
             email=user_info["email"],
             first_name=user_info.get("given_name", ""),
             last_name=user_info.get("family_name", ""),
             avatar_uri=user_info.get("picture"),
         )
-
-        return self._login_response(user_id)
 
     async def redirect_email(self, address: str) -> RedirectResponse:
         """
@@ -232,7 +243,7 @@ class AuthenticationService(DataUtils, EmailCore):
             allow_dev=True,  # Note that we are allowing emails here in dev!
         )
 
-        response = RedirectResponse(f"{URL_ROOT}/login/email-success")
+        response = RedirectResponse("/login/email-success")
         return response
 
     async def callback_email(self, token: str) -> RedirectResponse:
@@ -251,21 +262,15 @@ class AuthenticationService(DataUtils, EmailCore):
             data = jwt.decode(token, key=SESSION_KEY, algorithms=["HS256"])
             email = data.get("email")
             if email is None:
-                raise UnauthorizedError("Invalid login token")
+                raise UnauthorizedError("Invalid login link")
 
         except jwt.exceptions.ExpiredSignatureError:
-            raise UnauthorizedError("Login token has expired")
+            raise UnauthorizedError("Login link has expired")
 
         except jwt.exceptions.PyJWTError:
-            raise UnauthorizedError("Invalid login token")
+            raise UnauthorizedError("Invalid login link")
 
-        user_id = await UserRepository().get_id_by_email(email)
-        if not user_id:
-            # Send the user back to the login screen instead of an error,
-            # so the flow can be restarted.
-            return RedirectResponse(f"{URL_ROOT}/login?error=account-not-found")
-
-        return self._login_response(user_id)
+        return await self._upsert_user(provider="email", email=email)
 
     async def callback_dev(self, token: str) -> RedirectResponse:
         """
