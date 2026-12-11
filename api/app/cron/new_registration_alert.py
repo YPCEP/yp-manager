@@ -1,4 +1,3 @@
-import html
 import logging
 
 from app.db.repositories.registration_notification import (
@@ -39,11 +38,7 @@ async def new_registration_alert():
                 "registration_id": reg_id,
                 "first_name": reg.first_name,
                 "last_name": reg.last_name,
-                # Sanitize data
-                "data": {
-                    html.escape(str(k)): html.escape(str(v))
-                    for k, v in reg.data.items()
-                },
+                "data": reg.data,  # Auto sanitized by jinja.
             }
             content = template.render(template_data)
 
