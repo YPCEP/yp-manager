@@ -32,11 +32,16 @@ const buttonVariants = cva(
         fill: "w-full h-full px-4 py-2",
         compact: "w-fit h-fit",
         block: "w-full h-fit px-4 py-2"
+      },
+      animation: {
+        default: "",
+        blink: "animate-pulse"
       }
     },
     defaultVariants: {
       variant: "default",
-      size: "default"
+      size: "default",
+      animation: "default"
     }
   }
 );
