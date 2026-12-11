@@ -278,7 +278,7 @@ class AuthenticationService(DataUtils, EmailCore):
         :returns RedirectResponse: A Starlette `RedirectResponse` object that redirects to the application's root URL,
             with the session ID set as an HTTP-only cookie (insecure for development).
 
-        :raises HTTPException: If the provided token is unauthorized.
+        :raises NotFoundError: If the provided token is unauthorized.
         """
         user_id = auth_dev.auth_dev(token)
         return self._login_response(user_id, secure=False)  # Insecure for dev!

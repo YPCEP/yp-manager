@@ -1,5 +1,5 @@
 from app.config import Environment, settings
-from fastapi import HTTPException
+from app.exceptions import UnauthorizedError
 
 
 def auth_dev(token: str) -> str:
@@ -13,6 +13,6 @@ def auth_dev(token: str) -> str:
         )
 
     if token != settings.dev_auth_token:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+        raise UnauthorizedError("Unauthorized")
 
     return settings.dev_uid

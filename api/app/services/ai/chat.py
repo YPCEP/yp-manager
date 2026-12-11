@@ -11,13 +11,13 @@ from app.db.repositories.chat import (
     ChatUpdateModel,
 )
 from app.db.repositories.user import UserRepository
+from app.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.services.ai.agents.base import ChatDependencies
 from app.services.ai.agents.connect import connect_agent
 from app.services.ai.agents.general import general_agent
 from app.services.ai.ai import AIService
 from app.services.ai.tools import PUBLIC_TOOLS
 from app.shared.analytics import set_trace_id
-from fastapi import HTTPException
 from pydantic import BaseModel
 from pydantic_ai import (
     Agent,
@@ -81,7 +81,7 @@ class AIChatService(AIService):
         super().__init__(token)
 
         if chat_type not in CHAT_CONFIGS:
-            raise HTTPException(422, "Unsupported chat type")
+            raise BadRequestError("Unsupported chat type")
 
         self.chat_type = chat_type
 
@@ -94,7 +94,7 @@ class AIChatService(AIService):
         feature = config.feature
 
         if not await DataUtils(self.token).check_feature(feature):
-            raise HTTPException(401, "Unauthorized")
+            raise ForbiddenError("Unauthorized")
 
     async def list_chats(self, search_term: str | None = None) -> list[ChatSummary]:
         """
@@ -153,7 +153,7 @@ class AIChatService(AIService):
         repo = ChatRepository(self.token)
         chat = await repo.read(chat_id)
         if not chat:
-            raise HTTPException(404, "Chat not found")
+            raise NotFoundError("Chat not found")
 
         # Convert to frontend-expected format
         history = []
@@ -275,7 +275,7 @@ class AIChatService(AIService):
         if chat_id:
             chat = await repo.read(chat_id)
             if not chat:
-                raise HTTPException(404, "Chat not found")
+                raise NotFoundError("Chat not found")
         else:
             chat_id = await repo.create(ChatCreateModel(type=self.chat_type))
             chat = await repo.read(chat_id)
@@ -283,7 +283,7 @@ class AIChatService(AIService):
         # Set up dependencies.
         own_user = await user_repo.read(user_id)
         if not own_user:
-            raise HTTPException(401, "User not found")
+            raise NotFoundError("User not found")
 
         registration_id = own_user.registration_id
 

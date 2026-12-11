@@ -12,9 +12,9 @@ from app.db.repositories.invitation import (
 from app.db.repositories.registration import RegistrationRepository
 from app.db.repositories.role import RoleRepository
 from app.db.repositories.user import UserRepository
+from app.exceptions import BadRequestError, NotFoundError
 from app.services.auth.authentication import AuthenticationService
 from app.shared.analytics import posthog_client
-from fastapi import HTTPException
 from pydantic import BaseModel
 
 SESSION_KEY = settings.session_key
@@ -65,17 +65,17 @@ class InvitationService(AuthenticationService):
         own_id = await self.get_user_id(self.token)
         own_user = await user_repo.read(own_id)
         if not own_user:
-            raise HTTPException(404, "You do not exist")
+            raise NotFoundError("You do not exist")
 
         registration = await reg_repo.read(invitation.registration_id)
         if not registration:
-            raise HTTPException(404, "Registration not accessible")
+            raise NotFoundError("Registration not accessible")
 
         role = await role_repo.read(invitation.role)
         if not role:
-            raise HTTPException(404, "Role does not exist")
+            raise NotFoundError("Role does not exist")
         if "assignment_target" not in role.flags:
-            raise HTTPException(422, "Role cannot be used for invitation")
+            raise BadRequestError("Role cannot be used for invitation")
 
         # Create a JWT.
         exp = datetime.now(UTC) + timedelta(days=LIFETIME)
@@ -147,19 +147,19 @@ class InvitationService(AuthenticationService):
         This creates a new user account linked to the registration.
         """
         if not token:
-            raise HTTPException(401, "Invalid invite token")
+            raise BadRequestError("Invalid invite token")
 
         try:
             jwt_data = jwt.decode(token, key=SESSION_KEY, algorithms=["HS256"])
             email = jwt_data.get("email")
             if email is None:
-                raise HTTPException(401, "Invalid invite token")
+                raise BadRequestError("Invalid invite token")
 
         except jwt.exceptions.ExpiredSignatureError:
-            raise HTTPException(401, "Invite token has expired")
+            raise BadRequestError("Invite token has expired")
 
         except jwt.exceptions.PyJWTError:
-            raise HTTPException(401, "Invalid invite token")
+            raise BadRequestError("Invalid invite token")
 
         # TODO: The signed token is accepted without checking that the
         # matching invitation is still pending in the database. A leaked or
