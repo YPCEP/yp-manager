@@ -100,54 +100,40 @@ class UserRepository(GenericRepository[UserModel, UserQueryModel, User]):
     @no_audit
     async def create(
         self,
+        registration_id: str,
         email: str,
         first_name: str,
         last_name: str,
         provider: str | None = None,
         avatar_uri: str | None = None,
-    ) -> tuple[str, str]:
+    ) -> UserModel:
         """
         Creates a new user.
         Bypasses authorization checks, intended for login.
-        :returns: user_id, registration_id
         """
         async with self.session() as session:
             stmt = select(User).where(User.email == email)
             user = await session.scalar(stmt)
             if user:
-                # Update avatar if needed.
-                if avatar_uri is not None:
-                    user.avatar_uri = avatar_uri
 
+                user.first_name = first_name
+                user.last_name = last_name
                 user.oauth_provider = provider
+                user.avatar_uri = avatar_uri
 
-                await session.commit()
+            else:
+                user = User(
+                    first_name=first_name,
+                    last_name=last_name,
+                    email=email,
+                    oauth_provider=provider,
+                    avatar_uri=avatar_uri,
+                    registration_id=registration_id,
+                )
+                session.add(user)
 
-                return user.id, user.registration_id
-
-            registration = Registration(
-                role_id="user",
-                data={
-                    "First Name": first_name,
-                    "Last Name": last_name,
-                    "Email": email,
-                    "Region": "Unassigned",
-                },
-            )
-            session.add(registration)
-
-            new_user = User(
-                first_name=first_name,
-                last_name=last_name,
-                email=email,
-                oauth_provider=provider,
-                avatar_uri=avatar_uri,
-                registration=registration,
-            )
-            session.add(new_user)
             await session.commit()
-
-            return new_user.id, registration.id
+            return UserModel.model_validate(user)
 
     async def delete(self, user_id: str) -> bool:
         """
