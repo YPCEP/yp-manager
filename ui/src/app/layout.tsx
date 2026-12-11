@@ -1,9 +1,9 @@
 import { AppProvider } from "@/lib/providers/AppProvider";
 import { PostHogProvider } from "@/lib/providers/PostHogProvider";
-import { UserProvider } from "@/lib/providers/UserProvider";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Roboto } from "next/font/google";
 import { ReactNode, Suspense } from "react";
+import { ToastContainer } from "react-toastify";
 import "./globals.css";
 
 const roboto = Roboto({ variable: "--font-roboto" });
@@ -33,13 +33,15 @@ export default function RootLayout({
           and the consent banner (and its server-side persistence) works everywhere.
           UserProvider is outermost because PostHogProvider reads the session state.
         */}
-        <UserProvider>
-          <AppProvider>
-            <PostHogProvider>
-              <Suspense>{children}</Suspense>
-            </PostHogProvider>
-          </AppProvider>
-        </UserProvider>
+        <AppProvider>
+          <PostHogProvider>
+            <Suspense>{children}</Suspense>
+            <ToastContainer
+              position="bottom-right"
+              autoClose={3000}
+            />
+          </PostHogProvider>
+        </AppProvider>
       </body>
     </html>
   );
