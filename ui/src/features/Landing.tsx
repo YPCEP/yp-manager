@@ -12,8 +12,9 @@ import { UserContext } from "@/lib/providers/UserProvider";
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
 
 const MotionCard = motion.create(Card);
 const MotionVStack = motion.create(VStack);
@@ -135,16 +136,21 @@ const Login = () => {
   );
 };
 
+const ERROR_MAP: Record<string, string> = {
+  "registration-not-found": "You have not registered for the program. Please do so to access YP Manager."
+};
+
 const Landing = () => {
-  // Wait for the session to resolve, so signed-in visitors do not see the login card flash.
-  const { loading } = useContext(UserContext);
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-gray-500">Loading...</p>
-      </div>
-    );
-  }
+  const params = useSearchParams();
+  const registrationNotFound = useMemo(() => params.get("error") == "registration-not-found", [params]);
+
+  useEffect(() => {
+    const error = params.get("error");
+    if (!error || !(error in ERROR_MAP)) {
+      return;
+    }
+    toast.error(ERROR_MAP[error], { toastId: error });
+  }, [params]);
 
   return (
     <>
@@ -200,8 +206,8 @@ const Landing = () => {
               <DropdownMenuTrigger asChild>
                 <Button
                   size="lg"
-                  variant="outline"
-                  className="border-input"
+                  variant={registrationNotFound ? "default" : "outline"}
+                  animation={registrationNotFound ? "blink" : "default"}
                 >
                   Join the Program
                 </Button>
