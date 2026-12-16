@@ -11,55 +11,55 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.get("/redirect/google")
-async def redirect_google(request: Request, token: TokenDep) -> RedirectResponse:
-    return await AuthenticationService(token).redirect_google(request=request)
+async def redirect_google(request: Request) -> RedirectResponse:
+    return await AuthenticationService().redirect_google(request=request)
 
 
 @router.get("/callback/google")
-async def auth_google(request: Request, token: TokenDep) -> RedirectResponse:
+async def auth_google(request: Request) -> RedirectResponse:
     if not request.query_params:
         # This route was likely accessed directly at this point
         raise UnauthorizedError("An unexpected error occurred")
 
-    return await AuthenticationService(token).callback_google(request=request)
+    return await AuthenticationService().callback_google(request=request)
 
 
 @router.get("/redirect/linkedin")
-async def redirect_linkedin(request: Request, token: TokenDep) -> RedirectResponse:
-    return await AuthenticationService(token).redirect_linkedin(request=request)
+async def redirect_linkedin(request: Request) -> RedirectResponse:
+    return await AuthenticationService().redirect_linkedin(request=request)
 
 
 @router.get("/callback/linkedin")
-async def auth_linkedin(request: Request, token: TokenDep) -> RedirectResponse:
+async def auth_linkedin(request: Request) -> RedirectResponse:
     if not request.query_params:
         # This route was likely accessed directly at this point
         raise UnauthorizedError("An unexpected error occurred")
 
-    return await AuthenticationService(token).callback_linkedin(request=request)
+    return await AuthenticationService().callback_linkedin(request=request)
 
 
 @router.get("/redirect/email")
 @limiter.limit("1/minute")
-async def redirect_email(request: Request, token: TokenDep) -> RedirectResponse:
+async def redirect_email(request: Request) -> RedirectResponse:
     address = request.query_params.get("address")
-    return await AuthenticationService(token).redirect_email(address=address)
+    return await AuthenticationService().redirect_email(address=address)
 
 
 @router.get("/callback/email")
-async def callback_email(request: Request, token: TokenDep) -> "RedirectResponse":
+async def callback_email(request: Request) -> "RedirectResponse":
     token = request.query_params.get("token")
-    return await AuthenticationService(token).callback_email(token=token)
+    return await AuthenticationService().callback_email(token=token)
 
 
 if settings.environment == Environment.DEVELOPMENT:
 
     @router.get("/callback/dev")
-    async def auth_dev(request: Request, token: TokenDep) -> RedirectResponse:
+    async def auth_dev(request: Request) -> RedirectResponse:
         if not request.query_params:
             # This route was likely accessed directly at this point
             raise UnauthorizedError("An unexpected error occurred")
 
-        return await AuthenticationService(token).callback_dev(
+        return await AuthenticationService().callback_dev(
             token=request.query_params.get("token")
         )
 

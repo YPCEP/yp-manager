@@ -24,11 +24,6 @@ const UserContext = createContext<UserContextData>(defaultUserContext);
 // The session query returns the auth state and the person in a single request.
 // Unauthenticated users still receive a person value of null.
 
-// The paths that unauthenticated visitors are allowed to view. Everything else
-// redirects to the landing page. This must include every route outside the
-// authenticated area, since the provider is mounted once in the root layout.
-const PUBLIC_PATHS = ["/", "/login/email-success", "/logout", "/privacy-policy", "/terms-of-service"];
-
 const UserProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
@@ -46,15 +41,7 @@ const UserProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       const result = await execQuery(SessionQueryDocument, {}, "network-only");
-      if (!result) {
-        // The request failed, and the 401 handler has already redirected unauthenticated users.
-        return;
-      }
-
-      if (!result.isAuthed) {
-        if (PUBLIC_PATHS.includes(pathnameRef.current)) {
-          return;
-        }
+      if (!result || !result.isAuthed) {
         router.replace("/");
         return;
       }

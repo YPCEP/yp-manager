@@ -70,7 +70,8 @@ const ProfilePhoto = ({
       >
         {uploading ? <span>Uploading...</span> : <span>Change Photo</span>}
         <input
-          className="absolute inset-0 opacity-0 cursor-pointer"
+          // Override input height in globals.css
+          className="absolute inset-0 opacity-0 cursor-pointer h-full!"
           type="file"
           accept="image/*"
           onChange={handleFileChange}
