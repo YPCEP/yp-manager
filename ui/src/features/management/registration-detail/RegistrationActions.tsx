@@ -405,29 +405,32 @@ const RegistrationActions = ({
                       </HStack>
                     </Button>
                   </div>
-                  <div className="w-1/2 h-16 p-2">
-                    <Tooltip delayDuration={200}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          size="fill"
-                          variant="outline"
-                          data-testid="toggle-supervision-button"
-                          onClick={() => handleToggleSupervision()}
-                        >
-                          <HStack
-                            grow
-                            justify="center"
-                            align="center"
-                            className={`${isSupervised ? "text-destructive" : ""}`}
+                  {/* Supervising is limited to leaders who handle pending registrations. */}
+                  <ShowByFeature feature="pending_review">
+                    <div className="w-1/2 h-16 p-2">
+                      <Tooltip delayDuration={200}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="fill"
+                            variant="outline"
+                            data-testid="toggle-supervision-button"
+                            onClick={() => handleToggleSupervision()}
                           >
-                            {isSupervised ? <UserRoundX size={18} /> : <Handshake size={18} />}
-                            <span className="my-auto">{isSupervised ? "Unsupervise" : "Supervise"}</span>
-                          </HStack>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Indicate that you oversee this person's onboarding</TooltipContent>
-                    </Tooltip>
-                  </div>
+                            <HStack
+                              grow
+                              justify="center"
+                              align="center"
+                              className={`${isSupervised ? "text-destructive" : ""}`}
+                            >
+                              {isSupervised ? <UserRoundX size={18} /> : <Handshake size={18} />}
+                              <span className="my-auto">{isSupervised ? "Unsupervise" : "Supervise"}</span>
+                            </HStack>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Indicate that you oversee this person's onboarding</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </ShowByFeature>
                   <div className="w-1/2 h-16 p-2">
                     <Tooltip delayDuration={200}>
                       <TooltipTrigger asChild>

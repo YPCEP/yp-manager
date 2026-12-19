@@ -1,4 +1,5 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ShowByFeature from "@/components/utils/ShowByFeature";
 import { UserTableList } from "@/components/utils/UserTableList";
 import { ActivityListTable } from "@/features/management/ActivityList";
 import { AssignmentListTable } from "@/features/management/AssignmentList";
@@ -64,38 +65,47 @@ const ManagementDashboard = ({ tab }: { tab: string }) => {
           >
             Registrations
           </TabsTrigger>
-          <TabsTrigger
-            value="onboarding"
-            variant="underline"
-          >
-            Onboarding
-          </TabsTrigger>
-          <TabsTrigger
-            value="activities"
-            variant="underline"
-          >
-            Activities
-          </TabsTrigger>
-          <TabsTrigger
-            value="assignments"
-            variant="underline"
-          >
-            Assignments
-          </TabsTrigger>
-          <TabsTrigger
-            value="review"
-            variant="underline"
-          >
-            Applicant Review
-          </TabsTrigger>
+          {/* Onboarding and review are limited to leaders who handle pending registrations. */}
+          <ShowByFeature feature="pending_review">
+            <TabsTrigger
+              value="onboarding"
+              variant="underline"
+            >
+              Onboarding
+            </TabsTrigger>
+          </ShowByFeature>
+          <ShowByFeature feature="activity_management">
+            <TabsTrigger
+              value="activities"
+              variant="underline"
+            >
+              Activities
+            </TabsTrigger>
+          </ShowByFeature>
+          <ShowByFeature feature="assignment_management">
+            <TabsTrigger
+              value="assignments"
+              variant="underline"
+            >
+              Assignments
+            </TabsTrigger>
+          </ShowByFeature>
+          <ShowByFeature feature="pending_review">
+            <TabsTrigger
+              value="review"
+              variant="underline"
+            >
+              Applicant Review
+            </TabsTrigger>
+          </ShowByFeature>
         </TabsList>
       </Tabs>
 
       {activeTab === "registrations" && <RegistrationsTab />}
-      {activeTab === "onboarding" && <Onboarding />}
-      {activeTab === "activities" && <ActivitiesTab />}
-      {activeTab === "assignments" && <AssignmentsTab />}
-      {activeTab === "review" && <ReviewTab />}
+      <ShowByFeature feature="pending_review">{activeTab === "onboarding" && <Onboarding />}</ShowByFeature>
+      <ShowByFeature feature="activity_management">{activeTab === "activities" && <ActivitiesTab />}</ShowByFeature>
+      <ShowByFeature feature="assignment_management">{activeTab === "assignments" && <AssignmentsTab />}</ShowByFeature>
+      <ShowByFeature feature="pending_review">{activeTab === "review" && <ReviewTab />}</ShowByFeature>
     </div>
   );
 };
