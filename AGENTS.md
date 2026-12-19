@@ -5,6 +5,27 @@ If you are an LLM or agent, please read it carefully and adhere strictly to the 
 If you ever need to go against a guideline here, make sure the user is aware.
 Ask for conformation for significant exceptions.
 
+## GitHub agent instructions
+If you were mentioned in a GitHub issue or PR, or invoked with @assistant, you **MUST** follow these rules (in addition to the others below).
+
+If mentioned with little or no instructions, use the existing conversation to begin work. 
+For example, if you were mentioned in an issue, begin implementing the described fix. 
+If no solution is proposed, search for the potential cause of the issue and draft a fix.
+
+**DO NOT** *push* a new branch or PR until instructed to do so. However, you should can create a branch within your sandbox and create commits. Inform the commenter/user if you believe your branch is ready to push.
+
+All created branches should follow this format:
+`agent/[type]/[name]`
+where `type` and `name` follow conventional commit instructions. For example:
+`agent/fix/limit-homepage-overflow`.
+
+If you are working on a PR with an existing branch, leave it as-is.
+
+After creating commits, suggest changes to the PR or issue description, if applicable. DO NOT change these yourself unless approved by the user.
+
+If you have insufficient information, ask the user for clarification.
+Be concise with your comments and explanations, and do not clutter the comment threads.
+
 ## Guidelines
 
 Read the code style guides in `CODE_STYLE.md` and follow it closely.
