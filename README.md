@@ -2,7 +2,7 @@
 
 <img src="assets/YPCEP_LOGO.png" width="140" alt="YPCEP logo">
 
-YP Manager is the CRM for the Young Professional Career Engagement Program.
+YP Manager is the CRM for the Young Professionals Career Engagement Program.
 
 * [Program Details](https://byums-mentoring.byu.edu)
 * [Live Application](https://ypcep.org)
