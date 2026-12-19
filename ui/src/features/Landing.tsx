@@ -8,12 +8,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
-import { UserContext } from "@/lib/providers/UserProvider";
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 
 const MotionCard = motion.create(Card);
@@ -21,17 +20,9 @@ const MotionVStack = motion.create(VStack);
 
 const Login = () => {
   const router = useRouter();
-  const { self, loading } = useContext(UserContext);
-  const isAuthed = self !== undefined;
 
   const [error, setError] = useState<string | null>(null);
   const [showEmailInput, setShowEmailInput] = useState(false);
-
-  useEffect(() => {
-    if (!loading && isAuthed) {
-      router.push("/dashboard");
-    }
-  }, [loading, isAuthed, router]);
 
   const handleEmailLogin = (e: InputSubmitProps) => {
     const address = e.target.value;
