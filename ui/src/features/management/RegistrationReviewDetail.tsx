@@ -23,7 +23,7 @@ import {
 import { execMutation, execQuery } from "@/lib/graphql/client";
 import { AssignmentData, GroupData, RegistrationData } from "@/lib/graphql/schema";
 import { UserContext } from "@/lib/providers/UserProvider";
-import { STAGE_KEY, getFullName } from "@/lib/registrations";
+import { STAGE_KEY, getFullName, isContacted } from "@/lib/registrations";
 import { FetchPolicy } from "@apollo/client";
 import { useRouter } from "next/navigation";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -267,7 +267,7 @@ const RegistrationReviewDetail = ({ id }: { id: string }) => {
                         <h3>Has been contacted</h3>
                         <Switch
                           data-testid="registration-contacted-switch"
-                          checked={registration?.data[STAGE_KEY] != "uncontacted"}
+                          checked={isContacted(registration)}
                           onCheckedChange={(checked) => handleEdit(STAGE_KEY, checked ? "awaiting" : "uncontacted")}
                         />
                       </HStack>
