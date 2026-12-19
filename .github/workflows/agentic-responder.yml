@@ -33,7 +33,7 @@ jobs:
         uses: cv/pi-action@v2
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          trigger_phrase: '@assistant'
+          trigger_phrase: '/agent'
           model: ${{ vars.MODEL || 'deepseek/deepseek-v4.1-flash' }}
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
