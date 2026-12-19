@@ -1,0 +1,39 @@
+name: Agentic Responder
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [opened]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  pi-response:
+    if: >-
+      (github.event.action == 'edited' && contains(github.event.comment.body, '<!-- pi-action:question'))
+      || (github.event.action != 'edited' && (contains(github.event.comment.body || github.event.issue.body || github.event.pull_request.body || '', '@pi')
+      || contains(github.event.comment.body || '', '/answer')))
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: pi-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run pi-action
+        uses: cv/pi-action@v2
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          trigger_phrase: '/agent'
+          model: ${{ vars.MODEL || 'deepseek/deepseek-v4.1-flash' }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
