@@ -41,10 +41,13 @@ class AssignmentRepository(
         writable_registrations = await self.utils.writable_registrations
 
         async with self.session() as session:
+            # A pair may hold one assignment per type, so a coach can also be
+            # the supervisor of the same registration.
             stmt = (
                 select(Assignment)
                 .where(Assignment.parent_id == parent_id)
                 .where(Assignment.child_id == child_id)
+                .where(Assignment.type == type)
             )
             existing = await session.scalar(stmt)
             if existing:
