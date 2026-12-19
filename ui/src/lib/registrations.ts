@@ -25,4 +25,13 @@ The URI of the registration's profile photo, if one was uploaded.
 const getProfilePhoto = (registration: RegistrationData | undefined): string | undefined =>
     registration?.data[PROFILE_PHOTO_KEY];
 
-export { getFirstName, getFullName, getLastName, getProfilePhoto };
+/**
+Whether the registration has been contacted, based on its onboarding stage.
+Registrations with no stage set default to not contacted.
+ */
+const isContacted = (registration: RegistrationData | undefined): boolean => {
+    const stage = registration?.data[STAGE_KEY];
+    return stage !== undefined && stage !== "uncontacted";
+};
+
+export { getFirstName, getFullName, getLastName, getProfilePhoto, isContacted };
