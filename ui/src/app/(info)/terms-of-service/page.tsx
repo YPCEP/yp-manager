@@ -7,7 +7,7 @@ import Markdown from "react-markdown";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The terms and conditions for using the Young Professional Career Engagement Program platform."
+  description: "The terms and conditions for using the Young Professionals Career Engagement Program platform."
 };
 
 export default function Terms() {
@@ -27,7 +27,7 @@ export default function Terms() {
         <VStack>
           <h1>Terms of Service</h1>
           <b className="text-primary">YP Manager</b>
-          <small className="text-gray-500">Operated by the Young Professional Career Engagement Program (YPCEP)</small>
+          <small className="text-gray-500">Operated by the Young Professionals Career Engagement Program (YPCEP)</small>
         </VStack>
         <span>
           <strong>Effective Date:</strong> December 6, 2025
@@ -45,7 +45,7 @@ These Terms apply to all visitors, users, and others who wish to access or use t
 
 ## 2. Access and Account Authority
 
-**2.1. Access Levels:** We reserve the strict right to determine, modify, or revoke access levels for any user at any time, without prior notice. The administration of the Young Professional Career Engagement Program (YPCEP) has sole discretion in granting administrative, mentor, or participant privileges.
+**2.1. Access Levels:** We reserve the strict right to determine, modify, or revoke access levels for any user at any time, without prior notice. The administration of the Young Professionals Career Engagement Program (YPCEP) has sole discretion in granting administrative, mentor, or participant privileges.
 
 **2.2. Feature Availability:** We may modify, suspend, or discontinue specific features or the entire App at any time. We are not liable to you or any third party for any modification, suspension, or discontinuance of the App.
 

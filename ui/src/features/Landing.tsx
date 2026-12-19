@@ -238,7 +238,7 @@ const Landing = () => {
                   <span className="uppercase text-nowrap text-5xl md:text-7xl font-bold text-accent-dark">
                     Mentorship
                   </span>
-                  <span className="font-medium text-gray">The Young Professional Career Engagement Program</span>
+                  <span className="font-medium text-gray">The Young Professionals Career Engagement Program</span>
                 </VStack>
                 <VStack className="max-w-120 md:max-w-200 text-sm">
                   <span>

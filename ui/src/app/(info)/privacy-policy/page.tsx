@@ -8,7 +8,7 @@ import Markdown from "react-markdown";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How the Young Professional Career Engagement Program collects, uses, and protects your personal information."
+    "How the Young Professionals Career Engagement Program collects, uses, and protects your personal information."
 };
 
 export default function Privacy() {
@@ -28,7 +28,7 @@ export default function Privacy() {
         <VStack>
           <h1>Privacy Policy</h1>
           <b className="text-primary">YP Manager</b>
-          <small className="text-gray-500">Operated by the Young Professional Career Engagement Program (YPCEP)</small>
+          <small className="text-gray-500">Operated by the Young Professionals Career Engagement Program (YPCEP)</small>
         </VStack>
         <span>
           <strong>Effective Date:</strong> July 1, 2026
@@ -40,7 +40,7 @@ export default function Privacy() {
                 {`
 ## 1. Introduction
 
-This Privacy Policy describes how the Young Professional Career Engagement Program (the "Program," "we," "us," or "our") collects, uses, and discloses your personal information when you use our software as a service (the "Service").
+This Privacy Policy describes how the Young Professionals Career Engagement Program (the "Program," "we," "us," or "our") collects, uses, and discloses your personal information when you use our software as a service (the "Service").
 
 We are committed to protecting your personal information and your right to privacy. When you visit our software as a service and use our products, you trust us with your personal information. We take your privacy very seriously. In this Privacy Policy, we seek to explain to you in the clearest way possible what information we collect, how we use it, and what rights you have in relation to it.
 
@@ -53,7 +53,7 @@ Please read this Privacy Policy carefully as it will help you understand what we
 To help explain things as clearly as possible in this Privacy Policy, every time any of these terms are referenced, they are strictly defined as:
 
 - **Cookie**: a small file placed on your device to enable certain features and functionality.  
-- **Program**: when this policy mentions "Program," "we," "us," or "our," it refers to the Young Professional Career Engagement Program.  
+- **Program**: when this policy mentions "Program," "we," "us," or "our," it refers to the Young Professionals Career Engagement Program.  
 - **Country**: where the Program or the owners/founders of the Program are based, in this case United States.  
 - **User**: refers to the company, organization, or person that signs up to use the Program’s Service.  
 - **You**: a person or entity that is registered with the Program to use the Services.  
