@@ -1,3 +1,4 @@
+import asyncio
 from collections import defaultdict
 
 from app.db.repositories.comment import (
@@ -42,6 +43,41 @@ class SearchFailure(BaseModel):
     message: str
 
 
+async def _build_profiles(
+    comment_repo: CommentRepository,
+    group_repo: GroupRepository,
+    candidates: list[RegistrationModel],
+) -> list[Profile]:
+    """
+    Fetch the comments and groups for a set of candidate registrations and
+    assemble their profiles. The two lookups run concurrently.
+    """
+
+    candidate_ids = [candidate.id for candidate in candidates]
+
+    comments, groups = await asyncio.gather(
+        comment_repo.list(CommentQueryModel(registration_ids=candidate_ids)),
+        group_repo.list_by_registrations(candidate_ids),
+    )
+
+    comments_map = defaultdict(list)
+    for comment in comments:
+        comments_map[comment.registration_id].append(comment)
+
+    groups_map = {
+        candidate_ids[i]: member_groups for i, member_groups in enumerate(groups)
+    }
+
+    return [
+        Profile(
+            registration=candidate,
+            comments=comments_map.get(candidate.id, []),
+            groups=groups_map.get(candidate.id, []),
+        )
+        for candidate in candidates
+    ]
+
+
 async def keyword_search(
     ctx, target_id: str, keywords: list[str]
 ) -> SearchOutput | SearchFailure:
@@ -66,7 +102,11 @@ async def keyword_search(
     if not await reg_repo.allows_ai(target_id):
         return SearchFailure(message="AI processing is disabled for this target.")
 
-    target_registration = await reg_repo.read(target_id)
+    # The target's registration and groups are independent lookups.
+    target_registration, target_groups = await asyncio.gather(
+        reg_repo.read(target_id),
+        group_repo.list_by_registrations([target_id]),
+    )
 
     role = await RoleRepository(token).read(target_registration.role_id)
     match_roles = role.match_roles
@@ -79,43 +119,31 @@ async def keyword_search(
     _dev_log(f"Used keywords: {keywords}")
 
     combined_query = " | ".join(keywords)
+    target_group_ids = [group.id for group in target_groups[0]]
 
-    target_groups = (await group_repo.list_by_registrations([target_id]))[0]
+    # Search every candidate role concurrently.
+    role_results = await asyncio.gather(
+        *[
+            match_repo.search_candidates(
+                target_id,
+                candidate_role,
+                combined_query,
+                target_group_ids,
+            )
+            for candidate_role in match_roles
+        ]
+    )
 
-    # Find candidates and build profile models.
-
+    # Build profile models from the search results.
     candidate_profiles = []
-    for candidate_role in match_roles:
-        candidates = await match_repo.search_candidates(
-            target_id,
-            candidate_role,
-            combined_query,
-            [group.id for group in target_groups],
-        )
-
+    for candidate_role, candidates in zip(match_roles, role_results):
         if not candidates:
             _dev_log(f"No candidates found for role {candidate_role}.")
             continue
 
-        candidate_ids = [candidate.id for candidate in candidates]
-
-        comments = await comment_repo.list(
-            CommentQueryModel(registration_ids=candidate_ids)
+        candidate_profiles.extend(
+            await _build_profiles(comment_repo, group_repo, candidates)
         )
-        comments_map = defaultdict(list)
-        for comment in comments:
-            comments_map[comment.registration_id].append(comment)
-
-        groups = await group_repo.list_by_registrations(candidate_ids)
-        groups_map = {candidate_ids[i]: groups for i, groups in enumerate(groups)}
-
-        for candidate in candidates:
-            profile = Profile(
-                registration=candidate,
-                comments=comments_map.get(candidate.id, []),
-                groups=groups_map.get(candidate.id, []),
-            )
-            candidate_profiles.append(profile)
 
     return SearchOutput(candidate_profiles=candidate_profiles)
 
@@ -136,7 +164,11 @@ async def field_fuzzy_search(
     if not await reg_repo.allows_ai(target_id):
         return SearchFailure(message="AI processing is disabled for this target.")
 
-    target_registration = await reg_repo.read(target_id)
+    # The target's registration and groups are independent lookups.
+    target_registration, target_groups = await asyncio.gather(
+        reg_repo.read(target_id),
+        group_repo.list_by_registrations([target_id]),
+    )
 
     role = await RoleRepository(token).read(target_registration.role_id)
     match_roles = role.match_roles
@@ -145,14 +177,12 @@ async def field_fuzzy_search(
             message="The target's role does not specify candidate roles to search through."
         )
 
-    target_groups = (await group_repo.list_by_registrations([target_id]))[0]
-
-    # Gather candidates and build profile models.
+    target_group_ids = [group.id for group in target_groups[0]]
 
     candidates = await reg_repo.list(
         RegistrationQueryModel(
             roles=match_roles,
-            groups=[g.id for g in target_groups],
+            groups=target_group_ids,
             unassigned=True,
             allows_ai=True,
             fuzzy_key=field,
@@ -164,26 +194,8 @@ async def field_fuzzy_search(
         return SearchFailure(
             message=f"No candidates found for {field} matching: {value}."
         )
-    candidate_ids = [candidate.id for candidate in candidates]
 
-    comments = await comment_repo.list(
-        CommentQueryModel(registration_ids=candidate_ids)
-    )
-    comments_map = defaultdict(list)
-    for comment in comments:
-        comments_map[comment.registration_id].append(comment)
-
-    groups = await group_repo.list_by_registrations(candidate_ids)
-    groups_map = {candidate_ids[i]: groups for i, groups in enumerate(groups)}
-
-    candidate_profiles = []
-    for candidate in candidates:
-        profile = Profile(
-            registration=candidate,
-            comments=comments_map.get(candidate.id, []),
-            groups=groups_map.get(candidate.id, []),
-        )
-        candidate_profiles.append(profile)
+    candidate_profiles = await _build_profiles(comment_repo, group_repo, candidates)
 
     return SearchOutput(candidate_profiles=candidate_profiles)
 
