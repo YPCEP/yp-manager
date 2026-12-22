@@ -19,6 +19,19 @@ server {
      # covers. Move this to Content-Security-Policy to enforce it.
      add_header Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
+    # OAuth discovery documents for the MCP server are served by the API at
+    # the origin root, which is where MCP clients look for them.
+    location /.well-known/ {
+        set $api_backend ${API_URL};
+
+        proxy_pass $api_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         # Use variable to always force resolution.
         set $ui_backend ${UI_URL};
@@ -28,6 +41,30 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/mcp {
+        # Has to be before rewrite.
+        set $api_backend ${API_URL};
+
+        # Exclude /api/ prefix in proxy.
+        rewrite ^/api/(.*) /$1 break;
+
+        proxy_pass $api_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # MCP uses long-lived streamable HTTP responses, so responses must
+        # not be buffered and the connection must stay open.
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
     }
 
     location /api/ {
