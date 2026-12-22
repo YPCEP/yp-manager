@@ -1,10 +1,12 @@
 import logging
+from contextlib import asynccontextmanager
 
 from app.config import Environment, settings
 from app.config_logging import setup_logging
 from app.exceptions import AppException, UnauthorizedError
 from app.gql.contexts import GraphQLContextMixin
 from app.gql.schemas import schema
+from app.mcp import MCP_MOUNT_PATH, MCPPathMiddleware, mcp_app, mcp_server
 from app.routers.ai import router as ai_router
 from app.routers.auth import router as auth_router
 from app.routers.connect import router as connect_router
@@ -34,7 +36,18 @@ graphql_app = GraphQLRouter(
     context_getter=GraphQLContextMixin,
     graphql_ide=("graphiql" if is_dev else None),
 )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Starlette does not run the lifespan of a mounted application, so the
+    # MCP session manager has to be started here.
+    async with mcp_server.session_manager.run():
+        yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     docs_url="/docs" if is_dev else None,
     redoc_url="/redoc" if is_dev else None,
     openapi_url="/openapi.json" if is_dev else None,
@@ -52,6 +65,10 @@ app.include_router(preferences_router)
 app.include_router(profile_router)
 app.include_router(reports_router)
 app.include_router(search_router)
+
+# Authenticated Model Context Protocol server.
+app.add_middleware(MCPPathMiddleware)
+app.mount(MCP_MOUNT_PATH, mcp_app)
 
 # Supress PyCharm warning bug
 # noinspection PyTypeChecker
