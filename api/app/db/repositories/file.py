@@ -38,9 +38,22 @@ def _safe_filename(filename: str | None) -> str:
     return base or "file"
 
 
+def _display_filename(filename: str | None) -> str:
+    """
+    Return the client filename for display, without any directory parts.
+
+    Unlike `_safe_filename`, the original characters are kept so the name
+    shown to users matches what they uploaded. The value is only ever
+    rendered as text, never used in a key or path.
+    """
+    base = (filename or "").replace("\\", "/").split("/")[-1]
+    return base or "file"
+
+
 class FileModelPublic(DataModel):
     id: str
     uri: str
+    name: str | None
     s3_key: str | None
     registration_id: str
     upload_date: datetime
@@ -126,6 +139,7 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                 # Track file in DB
                 db_file = File(
                     uri=uri,
+                    name=_display_filename(file.filename),
                     s3_key=filename,
                     registration_id=registration.id,
                     uploader_id=subject_id,

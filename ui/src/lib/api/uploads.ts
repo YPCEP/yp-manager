@@ -25,6 +25,7 @@ const uploadRegistrationData = async (registrationId: string, body: FormData): P
 export interface FileData {
     id: string;
     uri: string;
+    name: string | null;
     registration_id: string;
     upload_date: string;
     uploader_id: string | null;
