@@ -1,4 +1,5 @@
 import { HStack } from "@/components/ui-custom/Flex";
+import { RemoteImage } from "@/components/ui-custom/RemoteFile";
 import { uploadRegistrationData } from "@/lib/api/uploads";
 import { RegistrationData } from "@/lib/graphql/schema";
 import { PROFILE_PHOTO_KEY, getProfilePhoto } from "@/lib/registrations";
@@ -27,13 +28,11 @@ const ProfilePhoto = ({
 
     setUploading(true);
     const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append("files", file);
 
     try {
-      const urls = await uploadRegistrationData(registration.id, formData);
-      if (urls && urls.length > 0) {
-        onEdit(PROFILE_PHOTO_KEY, urls[0]);
+      const files = await uploadRegistrationData(registration.id, [file]);
+      if (files && files.length > 0) {
+        onEdit(PROFILE_PHOTO_KEY, files[0].uri);
         toast.success("Profile photo updated!");
       }
     } catch {
@@ -45,23 +44,22 @@ const ProfilePhoto = ({
 
   return (
     <div className="w-32 h-32 min-w-32 min-h-32 rounded-md overflow-hidden relative group border-2 bg-background-solid/50">
-      {photoUrl ? (
-        <img
-          src={photoUrl}
-          alt="Profile"
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <HStack
-          align="center"
-          justify="center"
-          width="100%"
-          height="100%"
-          className="bg-gray-50 text-gray-300"
-        >
-          <UserCircle className="w-24 h-24" />
-        </HStack>
-      )}
+      <RemoteImage
+        uri={photoUrl}
+        alt="Profile"
+        className="w-full h-full object-cover"
+        fallback={
+          <HStack
+            align="center"
+            justify="center"
+            width="100%"
+            height="100%"
+            className="bg-gray-50 text-gray-300"
+          >
+            <UserCircle className="w-24 h-24" />
+          </HStack>
+        }
+      />
 
       <HStack
         align="center"
