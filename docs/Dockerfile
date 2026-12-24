@@ -1,4 +1,4 @@
-FROM python:3.12.13-alpine AS builder
+FROM python:3.15.3-alpine AS builder
 LABEL authors="YPCEP"
 
 WORKDIR /app
