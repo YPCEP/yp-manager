@@ -19,24 +19,22 @@ const RegistrationUploader = ({ registrationId, onComplete }: { registrationId: 
     // Upload files
     const MAX_SIZE = 80 * 1024 * 1024; // 80MB
 
-    const formData = new FormData();
-
-    for (const file of loadingFiles) {
+    const files = loadingFiles.filter((file) => {
       if (file.size > MAX_SIZE) {
         // This is also checked server-side
         toast.error(`File is too large: ${file.name}. Maximum size is 80MB. Skipping...`);
-        continue;
+        return false;
       }
-      formData.append("files", file);
-    }
+      return true;
+    });
 
     // If no files are uploaded, return
-    if (formData.getAll("files").length == 0) {
+    if (files.length == 0) {
       setLoadingFiles(undefined);
       return;
     }
 
-    const result = await uploadRegistrationData(registrationId, formData);
+    const result = await uploadRegistrationData(registrationId, files);
     if (result === null) {
       setLoadingFiles(undefined);
       return;

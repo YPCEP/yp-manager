@@ -1,5 +1,6 @@
 import { HStack, VStack } from "@/components/ui-custom/Flex";
 import { ConfirmDialog } from "@/components/ui-custom/modal/ConfirmDialog";
+import { RemoteImage } from "@/components/ui-custom/RemoteFile";
 import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,17 +129,14 @@ const OnboardingDesktop = ({
                           align="center"
                         >
                           <div>
-                            {getProfilePhoto(reg) ? (
-                              <img
-                                src={getProfilePhoto(reg)}
-                                alt="Profile photo"
-                                width={56}
-                                height={56}
-                                className="object-contain"
-                              />
-                            ) : (
-                              <User className="text-accent-dark h-14 w-14" />
-                            )}
+                            <RemoteImage
+                              uri={getProfilePhoto(reg)}
+                              alt="Profile photo"
+                              width={56}
+                              height={56}
+                              className="object-contain"
+                              fallback={<User className="text-accent-dark h-14 w-14" />}
+                            />
                           </div>
                           <VStack gap={0}>
                             <small>{reg.role?.name}</small>
@@ -356,17 +354,14 @@ const OnboardingMobile = ({
                       align="center"
                     >
                       <div>
-                        {getProfilePhoto(reg) ? (
-                          <img
-                            src={getProfilePhoto(reg)}
-                            alt="Profile photo"
-                            width={56}
-                            height={56}
-                            className="object-contain"
-                          />
-                        ) : (
-                          <User className="text-accent-dark h-14 w-14" />
-                        )}
+                        <RemoteImage
+                          uri={getProfilePhoto(reg)}
+                          alt="Profile photo"
+                          width={56}
+                          height={56}
+                          className="object-contain"
+                          fallback={<User className="text-accent-dark h-14 w-14" />}
+                        />
                       </div>
                       <VStack gap={0}>
                         <small>{reg.role?.name}</small>

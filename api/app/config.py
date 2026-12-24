@@ -1,7 +1,7 @@
 from enum import Enum
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -33,13 +33,10 @@ class Settings(BaseSettings):
 
     s3_endpoint: str | None = None
     s3_bucket_name: str = "manager-storage"
-    s3_public_root: str | None = None
-
-    @model_validator(mode="after")
-    def _default_s3_public_root(self):
-        if self.s3_public_root is None and self.s3_endpoint:
-            self.s3_public_root = f"{self.s3_endpoint}/{self.s3_bucket_name}"
-        return self
+    # Region used when signing requests, including pre-signed URLs.
+    s3_region: str = "us-east-1"
+    # Lifetime of pre-signed upload and download URLs, in seconds.
+    s3_url_expiry: int = 900
 
     s3_access_id: str | None = None
     s3_access_key: str | None = None

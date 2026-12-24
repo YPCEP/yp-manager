@@ -2,6 +2,7 @@
 
 import { HStack, VStack } from "@/components/ui-custom/Flex";
 import { Modal } from "@/components/ui-custom/modal/Modal";
+import { RemoteImage } from "@/components/ui-custom/RemoteFile";
 import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -189,15 +190,12 @@ const ProgressFeedCard = ({
           align="center"
           gap={16}
         >
-          {getProfilePhoto(registration) ? (
-            <img
-              src={getProfilePhoto(registration)}
-              className="h-12 w-12 rounded-full object-cover"
-              alt="Profile Picture"
-            />
-          ) : (
-            <User className="h-12 w-12 text-accent-dark" />
-          )}
+          <RemoteImage
+            uri={getProfilePhoto(registration)}
+            className="h-12 w-12 rounded-full object-cover"
+            alt="Profile Picture"
+            fallback={<User className="h-12 w-12 text-accent-dark" />}
+          />
           <VStack
             grow
             align="start"
@@ -464,15 +462,12 @@ const LogActivityModal = ({
                         }`}
                         data-testid="progress-modal-assignee"
                       >
-                        {getProfilePhoto(registration) ? (
-                          <img
-                            src={getProfilePhoto(registration)}
-                            className="h-full w-full object-cover"
-                            alt="Profile Picture"
-                          />
-                        ) : (
-                          <User className="h-full w-full p-4 text-accent-dark hover:text-white/80" />
-                        )}
+                        <RemoteImage
+                          uri={getProfilePhoto(registration)}
+                          className="h-full w-full object-cover"
+                          alt="Profile Picture"
+                          fallback={<User className="h-full w-full p-4 text-accent-dark hover:text-white/80" />}
+                        />
                       </Button>
                     </div>
                     <span className={isSelected ? "font-bold" : ""}>{getFullName(registration)}</span>
