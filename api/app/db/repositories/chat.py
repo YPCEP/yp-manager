@@ -44,6 +44,8 @@ class ChatAdminModel(DataModel):
 
 class ChatCreateModel(BaseModel):
     type: str
+    id: str | None = None
+    messages: Any = None
 
 
 class ChatUpdateModel(BaseModel):
@@ -164,7 +166,16 @@ class ChatRepository(GenericRepository[ChatModel, ChatQueryModel, Chat]):
     async def create(self, data: ChatCreateModel) -> str:
         user_id = await self.utils.subject_id
 
-        chat = Chat(user_id=user_id, type=data.type)
+        chat = Chat(
+            user_id=user_id,
+            type=data.type,
+            messages=data.messages if data.messages is not None else [],
+        )
+
+        # Allow the caller to supply the ID so a chat can be addressed before it is written.
+        if data.id:
+            chat.id = data.id
+
         async with self.session() as session:
             session.add(chat)
             await session.commit()
