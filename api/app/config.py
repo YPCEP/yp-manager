@@ -1,7 +1,7 @@
 from enum import Enum
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -68,6 +68,21 @@ class Settings(BaseSettings):
 
     dev_auth_token: str | None = None
     dev_uid: str | None = None
+
+    @model_validator(mode="after")
+    def _check_session_key(self) -> "Settings":
+        """
+        Require a strong session key outside development.
+
+        The session key signs session tokens and login links, so a short or
+        guessable value lets an attacker forge either one.
+        """
+        if self.environment != Environment.DEVELOPMENT and len(self.session_key) < 32:
+            raise ValueError(
+                "SESSION_KEY must be at least 32 characters outside development."
+            )
+
+        return self
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
