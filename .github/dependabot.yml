@@ -1,0 +1,76 @@
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: "/api"
+    schedule:
+      interval: weekly
+    groups:
+      pip-api:
+        patterns:
+          - "*"
+
+  - package-ecosystem: pip
+    directory: "/tests/api"
+    schedule:
+      interval: weekly
+    groups:
+      pip-tests:
+        patterns:
+          - "*"
+
+  - package-ecosystem: pip
+    directory: "/docs"
+    schedule:
+      interval: weekly
+    groups:
+      pip-docs:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: "/ui"
+    schedule:
+      interval: weekly
+    groups:
+      npm-ui:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: "/tests/e2e"
+    schedule:
+      interval: weekly
+    groups:
+      npm-e2e:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: "/api"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/ui"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/docs"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/nginx"
+    schedule:
+      interval: weekly
