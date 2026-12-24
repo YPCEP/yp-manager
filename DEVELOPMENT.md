@@ -70,6 +70,12 @@ Downloads do not use response-header overrides, such as
 pre-signed GETs. The UI saves the file under the `name` from the file row
 instead.
 
+Every stored object is tagged with an `attachment` content disposition at
+upload time, so opening a file's pre-signed URL downloads it instead of
+rendering it in the browser, whatever its content type. Nothing in the
+CORS policy needs to change for this, because the disposition is applied
+with a server-side copy.
+
 ## Environmental variables
 
 `example.dev.env` should have been copied to `.env` by `make setup`. If not, copy it manually.

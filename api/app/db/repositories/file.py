@@ -16,7 +16,7 @@ from app.db.repositories.base import (
 )
 from app.exceptions import BadRequestError, NotFoundError
 from app.services.auth.authorization import AuthorizationService
-from app.shared.s3 import S3Core
+from app.shared.s3 import ATTACHMENT_DISPOSITION, S3Core
 from botocore.exceptions import ClientError
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -186,7 +186,10 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                     file.file,
                     settings.s3_bucket_name,
                     filename,
-                    ExtraArgs={"ContentType": mime or "binary/octet-stream"},
+                    ExtraArgs={
+                        "ContentType": mime or "binary/octet-stream",
+                        "ContentDisposition": ATTACHMENT_DISPOSITION,
+                    },
                 )
 
                 # Commit each time. If we didn't, and an error occurred on a single file, no files would be tracked.
@@ -285,6 +288,12 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                 if head["ContentLength"] > MAX_SIZE:
                     s3.delete_object(Bucket=settings.s3_bucket_name, Key=upload.key)
                     raise BadRequestError("File size cannot exceed 80 megabytes.")
+
+                # Force a download disposition so the object cannot render in
+                # the browser, whatever content type the client claimed.
+                self.set_attachment_disposition(
+                    upload.key, head.get("ContentType", "binary/octet-stream")
+                )
 
                 # The key doubles as the stable identifier now that storage is private.
                 db_file = File(
