@@ -39,8 +39,8 @@ from app.gql.types import (
     RoleData,
 )
 from app.shared.analytics import posthog_client
-from graphql import GraphQLError
-from strawberry.extensions import SchemaExtension
+from graphql import GraphQLError, ValidationRule
+from strawberry.extensions import AddValidationRules, SchemaExtension
 
 
 @strawberry.type
@@ -139,7 +139,23 @@ class MaskErrors(SchemaExtension):
             result.errors = out_errors
 
 
+class DisableIntrospection(ValidationRule):
+    """
+    Reject GraphQL introspection queries.
+
+    The schema is not secret, but enumerating it eases reconnaissance, so it
+    is turned off in production.
+    """
+
+    def enter_field(self, node, *_args) -> None:
+        if node.name.value in {"__schema", "__type"}:
+            self.report_error(GraphQLError("GraphQL introspection is disabled."))
+
+
 extensions: list = [MaskErrors]
+
+if settings.environment == Environment.PRODUCTION:
+    extensions.append(AddValidationRules([DisableIntrospection]))
 
 if importlib.util.find_spec("pyinstrument"):
     from strawberry.extensions import pyinstrument

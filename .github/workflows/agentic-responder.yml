@@ -12,7 +12,21 @@ on:
 
 jobs:
   pi-response:
-    if: contains(github.event.comment.body || github.event.issue.body || github.event.pull_request.body || '', '/agent')
+    # Only trusted contributors may trigger the agent.
+    # The comment and review events run with secrets and write permissions in
+    # the base repository, so without this guard any user could comment the
+    # trigger phrase on a public issue or pull request and run the agent.
+    if: |
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event.comment.author_association
+        || github.event.issue.author_association
+        || github.event.pull_request.author_association
+        || '')
+      && contains(
+        github.event.comment.body
+        || github.event.issue.body
+        || github.event.pull_request.body
+        || '', '/agent')
     runs-on: ubuntu-latest
 
     concurrency:

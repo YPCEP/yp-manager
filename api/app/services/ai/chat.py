@@ -1,4 +1,5 @@
 import json
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Awaitable, Callable, Literal
@@ -272,13 +273,17 @@ class AIChatService(AIService):
         # Check feature access
         await self._check_feature_access()
 
+        # A new chat row is only written once the first model response succeeds, so a
+        # failed inference never leaves behind an empty, nameless chat. The ID is
+        # generated up front so the client can address the chat while it streams.
+        is_new_chat = chat_id is None
         if chat_id:
             chat = await repo.read(chat_id)
             if not chat:
                 raise NotFoundError("Chat not found")
         else:
-            chat_id = await repo.create(ChatCreateModel(type=self.chat_type))
-            chat = await repo.read(chat_id)
+            chat_id = str(uuid.uuid4())
+            chat = None
 
         # Set up dependencies.
         own_user = await user_repo.read(user_id)
@@ -294,7 +299,11 @@ class AIChatService(AIService):
             user_prompt = message
 
         # Format chat history.
-        history = ModelMessagesTypeAdapter.validate_json(json.dumps(chat.messages))
+        history = (
+            ModelMessagesTypeAdapter.validate_json(json.dumps(chat.messages))
+            if chat
+            else []
+        )
 
         await set_trace_id(chat_id)
         agent = await self._get_agent()
@@ -366,9 +375,16 @@ class AIChatService(AIService):
                             async for text in stream.stream_text(delta=True):
                                 yield json.dumps({"text": text}) + "\n"
 
-            # Commit DB.
-            # Call repository to update messages.
+            # Commit DB once the run has completed. A new chat is inserted here, after
+            # inference succeeds, so a failed first call never creates a row.
             all_messages = json.loads(run.all_messages_json().decode())
-            await repo.update(ChatUpdateModel(id=chat_id, messages=all_messages))
+            if is_new_chat:
+                await repo.create(
+                    ChatCreateModel(
+                        id=chat_id, type=self.chat_type, messages=all_messages
+                    )
+                )
+            else:
+                await repo.update(ChatUpdateModel(id=chat_id, messages=all_messages))
 
         return StreamingResponse(stream_messages(), media_type="application/x-ndjson")

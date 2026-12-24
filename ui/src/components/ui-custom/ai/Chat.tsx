@@ -318,6 +318,9 @@ const Chat = ({
     const streamAbort = new AbortController();
     streamAbortRef.current = streamAbort;
 
+    // A new chat is only persisted by the server once its first response succeeds.
+    const startedNewChat = !chatId;
+
     setMessages(prevMessages);
     setIsLoading(true);
     setUserContent("");
@@ -328,6 +331,11 @@ const Chat = ({
       // Aborting a superseded stream is intentional, so its cancellation error is ignored.
       const isAbort = error instanceof DOMException && error.name === "AbortError";
       if (!isAbort) {
+        // A failed first message never persists a chat, so drop the ID the server streamed.
+        if (startedNewChat) {
+          setChatId(undefined);
+          paramsSetter({ id: undefined });
+        }
         toast.error("Could not send the message. Please try again.");
       }
     } finally {

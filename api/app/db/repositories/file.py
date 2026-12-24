@@ -16,12 +16,19 @@ from app.db.repositories.base import (
 )
 from app.exceptions import BadRequestError, NotFoundError
 from app.services.auth.authorization import AuthorizationService
-from app.shared.s3 import S3Core
+from app.shared.s3 import ATTACHMENT_DISPOSITION, S3Core
+from botocore.exceptions import ClientError
+from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from starlette.datastructures import UploadFile
 
 logger = logging.getLogger(__name__)
 MAX_SIZE = 80 * 1024 * 1024  # 80MB
+
+# All uploads live under this prefix, followed by a random id and the filename.
+UPLOAD_PREFIX = "registration-data/"
+UPLOAD_KEY_PATTERN = re.compile(r"^registration-data/[0-9a-f]{16}-[A-Za-z0-9._-]+$")
 
 
 def _safe_filename(filename: str | None) -> str:
@@ -38,9 +45,22 @@ def _safe_filename(filename: str | None) -> str:
     return base or "file"
 
 
+def _display_filename(filename: str | None) -> str:
+    """
+    Return the client filename for display, without any directory parts.
+
+    Unlike `_safe_filename`, the original characters are kept so the name
+    shown to users, and used for the download, matches what they uploaded.
+    The value is only ever rendered as text, never used in a key or path.
+    """
+    base = (filename or "").replace("\\", "/").split("/")[-1]
+    return base or "file"
+
+
 class FileModelPublic(DataModel):
     id: str
     uri: str
+    name: str | None
     s3_key: str | None
     registration_id: str
     upload_date: datetime
@@ -54,6 +74,31 @@ class FileContentsModel(FileModelPublic):
 
 class FileModel(FileContentsModel):
     embeddings: list[float] | None
+
+
+class FileUploadSpec(BaseModel):
+    """A file a client wants to upload directly to storage."""
+
+    filename: str | None = None
+    content_type: str | None = None
+    size: int | None = None
+
+
+class FileUploadConfirmation(BaseModel):
+    """A directly-uploaded object the client asks to track."""
+
+    key: str
+    name: str | None = None
+
+
+class PresignedUpload(BaseModel):
+    """A pre-signed upload URL for a single object."""
+
+    key: str
+    name: str
+    uri: str
+    content_type: str
+    url: str
 
 
 class FileQueryModel(QueryModel):
@@ -121,11 +166,13 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                 await file.seek(0)
                 uid = uuid.uuid4().hex[:16]
                 filename = f"registration-data/{uid}-{_safe_filename(file.filename)}"
-                uri = f"{settings.s3_public_root}/{filename}"
+                # The key is the file's stable identifier now that storage is private.
+                uri = filename
 
                 # Track file in DB
                 db_file = File(
                     uri=uri,
+                    name=_display_filename(file.filename),
                     s3_key=filename,
                     registration_id=registration.id,
                     uploader_id=subject_id,
@@ -139,7 +186,10 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                     file.file,
                     settings.s3_bucket_name,
                     filename,
-                    ExtraArgs={"ContentType": mime or "binary/octet-stream"},
+                    ExtraArgs={
+                        "ContentType": mime or "binary/octet-stream",
+                        "ContentDisposition": ATTACHMENT_DISPOSITION,
+                    },
                 )
 
                 # Commit each time. If we didn't, and an error occurred on a single file, no files would be tracked.
@@ -155,6 +205,142 @@ class FileRepository(S3Core, GenericRepository[FileModel, FileQueryModel, File])
                     )
 
         return created_files
+
+    async def _assert_registration_access(
+        self, registration_id: str, subject_id: str | None
+    ) -> None:
+        """Raise when the subject cannot write to the registration."""
+
+        stmt = select(Registration.id).where(Registration.id == registration_id)
+
+        if subject_id is not None:
+            writable_registrations = self.model.accessible_registrations(
+                subject_id, "write"
+            )
+            stmt = stmt.where(Registration.id.in_(writable_registrations))
+
+        async with self.session() as session:
+            if await session.scalar(stmt) is None:
+                raise NotFoundError("Registration not found or is inaccessible")
+
+    async def presign_upload(
+        self, registration_id: str, files: list[FileUploadSpec]
+    ) -> list[PresignedUpload]:
+        """
+        Create pre-signed upload URLs for a registration, authorized for the
+        current subject. No file is tracked until the upload is confirmed.
+        """
+
+        subject_id = await DataUtils(self.token).subject_id
+
+        # Use the client size as an early check. It is re-checked after upload.
+        if any(file.size is not None and file.size > MAX_SIZE for file in files):
+            raise BadRequestError("File size cannot exceed 80 megabytes.")
+
+        await self._assert_registration_access(registration_id, subject_id)
+
+        uploads: list[PresignedUpload] = []
+        for file in files:
+            content_type = file.content_type or "binary/octet-stream"
+            uid = uuid.uuid4().hex[:16]
+            key = f"{UPLOAD_PREFIX}{uid}-{_safe_filename(file.filename)}"
+
+            uploads.append(
+                PresignedUpload(
+                    key=key,
+                    name=_display_filename(file.filename),
+                    uri=key,
+                    content_type=content_type,
+                    url=self.presigned_put_url(key, content_type),
+                )
+            )
+
+        return uploads
+
+    async def confirm_upload(
+        self, registration_id: str, uploads: list[FileUploadConfirmation]
+    ) -> list[FileModelPublic]:
+        """
+        Track objects a client uploaded directly to storage, authorized for
+        the current subject. Objects are checked for existence and size.
+        """
+
+        subject_id = await DataUtils(self.token).subject_id
+        await self._assert_registration_access(registration_id, subject_id)
+
+        s3 = self.s3_client()
+        created_files: list[FileModelPublic] = []
+
+        async with self.session() as session:
+            for upload in uploads:
+                if not UPLOAD_KEY_PATTERN.match(upload.key):
+                    raise BadRequestError("Upload key is not valid.")
+
+                try:
+                    head = s3.head_object(
+                        Bucket=settings.s3_bucket_name, Key=upload.key
+                    )
+                except ClientError as error:
+                    raise BadRequestError(
+                        "Uploaded file was not found in storage."
+                    ) from error
+
+                if head["ContentLength"] > MAX_SIZE:
+                    s3.delete_object(Bucket=settings.s3_bucket_name, Key=upload.key)
+                    raise BadRequestError("File size cannot exceed 80 megabytes.")
+
+                # Force a download disposition so the object cannot render in
+                # the browser, whatever content type the client claimed.
+                self.set_attachment_disposition(
+                    upload.key, head.get("ContentType", "binary/octet-stream")
+                )
+
+                # The key doubles as the stable identifier now that storage is private.
+                db_file = File(
+                    uri=upload.key,
+                    name=upload.name or _display_filename(upload.key),
+                    s3_key=upload.key,
+                    registration_id=registration_id,
+                    uploader_id=subject_id,
+                )
+                session.add(db_file)
+
+                # Commit each time. If we didn't, and an error occurred on a single file, no files would be tracked.
+                try:
+                    await session.commit()
+                except IntegrityError as error:
+                    await session.rollback()
+                    raise BadRequestError("File has already been uploaded.") from error
+
+                model = FileModel.model_validate(db_file)
+                created_files.append(model)
+
+                if subject_id is not None:
+                    await self.audit_log(db_file.id, "file", "create", None, model)
+
+        return created_files
+
+    async def presign_download(self, uri: str) -> str:
+        """
+        Create a pre-signed download URL for a file the subject can read.
+        """
+
+        subject_id = await DataUtils(self.token).subject_id
+        readable_registrations = self.model.accessible_registrations(subject_id, "read")
+
+        stmt = (
+            select(File)
+            .where(File.uri == uri)
+            .where(File.registration_id.in_(readable_registrations))
+        )
+
+        async with self.session() as session:
+            db_file = await session.scalar(stmt)
+            if not db_file:
+                raise NotFoundError("File not found or inaccessible")
+
+            key = db_file.s3_key or db_file.uri
+            return self.presigned_get_url(key)
 
     async def _list(
         self, query: FileQueryModel, system: bool = False

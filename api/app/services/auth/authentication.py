@@ -37,7 +37,8 @@ SESSION_KEY = settings.session_key
 SESSION_LIFETIME = 7  # Days.
 URL_ROOT = settings.url_root
 
-EMAIL_PATTERN = re.compile(r"[^@]+@[^@]+\.[^@]+")
+# Whitespace is excluded so a value cannot smuggle extra mail header lines.
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 class AuthenticationService(DataUtils, EmailCore):
@@ -212,7 +213,7 @@ class AuthenticationService(DataUtils, EmailCore):
         """
 
         # Basic validation check
-        if not address or not EMAIL_PATTERN.match(address):
+        if not address or not EMAIL_PATTERN.fullmatch(address):
             raise BadRequestError("Invalid email address.")
 
         # Generate token

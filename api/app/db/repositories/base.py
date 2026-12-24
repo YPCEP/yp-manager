@@ -183,7 +183,7 @@ class GenericRepository[DM, QM, DB](BaseRepository):
             session.add(db_obj)
             await session.commit()
 
-            await self.audit_log(obj.id, self.db_cls.__name__, "create", None, obj)
+            await self.audit_log(db_obj.id, self.db_cls.__name__, "create", None, obj)
 
             if hasattr(db_obj, "id"):
                 return db_obj.id

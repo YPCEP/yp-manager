@@ -55,28 +55,26 @@ User: `devs3user`
 
 Password: `devs3password`
 
-Due to versity's ACL limitations, you will need to make the entire bucket public on your machine if you want to read files.
+The bucket is expected to stay private.
+Files are uploaded and downloaded through short-lived pre-signed URLs, so no
+public bucket policy is needed.
 
-To do this, visit http://localhost:7071 and set the manager-storage bucket's policy to:
+Uploads and downloads go straight between the browser and storage, so the
+bucket needs a CORS policy that allows `PUT` and `GET` from the UI origin. The
+`PUT` also needs the `Content-Type` request header. If a transfer fails with a
+CORS error in the browser console, check those settings. Production storage
+(Backblaze B2) needs the same policy.
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "PublicReadGetObject",
-      "Effect": "Allow",
-      "Principal": "*",
-      "Action": [
-        "s3:GetObject"
-      ],
-      "Resource": [
-        "arn:aws:s3:::manager-storage/*"
-      ]
-    }
-  ]
-}
-```
+Downloads do not use response-header overrides, such as
+`response-content-disposition`, because Backblaze B2 rejects them on anonymous
+pre-signed GETs. The UI saves the file under the `name` from the file row
+instead.
+
+Every stored object is tagged with an `attachment` content disposition at
+upload time, so opening a file's pre-signed URL downloads it instead of
+rendering it in the browser, whatever its content type. Nothing in the
+CORS policy needs to change for this, because the disposition is applied
+with a server-side copy.
 
 ## Environmental variables
 
