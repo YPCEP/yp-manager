@@ -40,6 +40,9 @@ const RegistrationFileBrowser = ({
     return parts[parts.length - 1];
   };
 
+  // Older rows have no name, so fall back to the object key's basename.
+  const displayName = (file: FileData) => file.name ?? getFilename(file.uri);
+
   return (
     <>
       <ConfirmDialog
@@ -94,7 +97,7 @@ const RegistrationFileBrowser = ({
                               className="text-left overflow-hidden"
                             >
                               <span className="text-sm truncate w-full max-w-48 text-ellipsis">
-                                {getFilename(file.uri)}
+                                {displayName(file)}
                               </span>
                               <span className="text-xs text-gray">
                                 {new Date(file.upload_date).toLocaleDateString()}

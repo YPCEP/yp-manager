@@ -13,6 +13,7 @@ class File(Base):
         String, primary_key=True, server_default=func.gen_random_uuid()
     )
     uri: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String, nullable=True)
     s3_key: Mapped[str] = mapped_column(String, nullable=True)
 
     registration_id: Mapped[str] = mapped_column(
