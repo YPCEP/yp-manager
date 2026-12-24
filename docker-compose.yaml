@@ -50,6 +50,10 @@ services:
       DB_NAME: ${DB_NAME}
       DEV_DB: "false"
 
+      # Trust the forwarded-for header from the docker network the proxy runs
+      # on, and nothing else. Override for a deployment behind another proxy.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS-172.16.0.0/12}
+
       URL_ROOT: ${URL_ROOT}
       SESSION_KEY: ${SESSION_KEY}
 
