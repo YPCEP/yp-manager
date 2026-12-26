@@ -457,10 +457,6 @@ class RegistrationRepository(
             db_registration.status = "underway"
             db_registration.reminder_date = None
 
-            new_data = db_registration.data.copy()
-            new_data.pop("Region", None)
-            db_registration.data = new_data
-
             history = RegistrationHistory(
                 status=db_registration.status,
                 role_id=db_registration.role_id,
@@ -473,17 +469,9 @@ class RegistrationRepository(
                 modified_reason="activated",
             )
             session.add(history)
+
             await session.commit()
 
-            data = db_registration.data
-            person = User(
-                first_name=data.get("First Name", "Unknown"),
-                last_name=data.get("Last Name", "Unknown"),
-                email=data.get("Email", "Unknown"),
-                registration_id=db_registration.id,
-            )
-            session.add(person)
-            await session.refresh(db_registration)
         return True
 
     async def purge_summaries(self, registration_id: str):
