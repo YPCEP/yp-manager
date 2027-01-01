@@ -24,7 +24,7 @@ from sqlalchemy import String, and_, delete, desc, func, null, or_, select
 
 
 class RegistrationModel(DataModel):
-    role_id: str = Field(exclude=True)
+    role_id: str
     status: str
     data: Any
     created_date: datetime
@@ -42,16 +42,16 @@ class RegistrationNameSearchModel(BaseModel):
 
 
 class RegistrationQueryModel(QueryModel):
-    roles: list[str] | None = None
+    roles: List[str] | None = None
     status: str | None = None
-    groups: str | list[str] | None = None
+    groups: str | List[str] | None = None
     search_term: str | None = None
     only_assigned: bool = False
     unassigned: bool = False
     only_with_files: bool = False
     allows_ai: bool = False
     data_key: str | None = None
-    data_values: list[str] | None = None
+    data_values: List[str] | None = None
     fuzzy_key: str | None = None
     fuzzy_value: str | None = None
 
@@ -77,9 +77,10 @@ class RegistrationUpdateModel(BaseModel):
 class RegistrationRepository(
     GenericRepository[RegistrationModel, RegistrationQueryModel, Registration]
 ):
+
     async def get_subscribers(
         self, registration_id: str
-    ) -> list[RegistrationSubscriberModel]:
+    ) -> List[RegistrationSubscriberModel]:
         stmt = (
             select(CommentSubscription.subscriber_id, User.email)
             .join(User, User.id == CommentSubscription.subscriber_id)
@@ -196,7 +197,7 @@ class RegistrationRepository(
         await RegDataChangeHook().evaluate(registration.id)
         return registration.id
 
-    async def multi_read(self, ids: list[str]) -> list[RegistrationModel | None]:
+    async def multi_read(self, ids: List[str]) -> List[RegistrationModel | None]:
         """Read multiple registrations, authorized for the current subject."""
         stmt = (
             select(Registration)
@@ -215,7 +216,7 @@ class RegistrationRepository(
 
             return [outputs.get(id_) for id_ in ids]
 
-    async def multi_read_system(self, ids: list[str]) -> list[RegistrationModel | None]:
+    async def multi_read_system(self, ids: List[str]) -> List[RegistrationModel | None]:
         """
         Read multiple registrations without authorization checks.
         Only for system-level calls, like background jobs and hooks.
@@ -233,7 +234,7 @@ class RegistrationRepository(
 
             return [outputs.get(id_) for id_ in ids]
 
-    async def list(self, query: RegistrationQueryModel) -> list[RegistrationModel]:
+    async def list(self, query: RegistrationQueryModel) -> List[RegistrationModel]:
         stmt = (
             select(Registration)
             .where(Registration.id.in_(await self.utils.readable_registrations))
@@ -357,6 +358,8 @@ class RegistrationRepository(
             if not db_registration:
                 return False
 
+            before = RegistrationModel.model_validate(db_registration)
+
             # Purge summaries now in case they are created/updated below.
             # If we don't, then updated summaries are instantly deleted.
             await InvalidateSummaryHook().evaluate(data.id)
@@ -427,6 +430,21 @@ class RegistrationRepository(
                         )
                     )
                     if data.id == own_registration_id:
+                        # Block and log.
+
+                        after = RegistrationModel.model_validate(db_registration)
+                        after.role_id = (
+                            data.role
+                        )  # Write role change as if it happened.
+                        await self.audit_log(
+                            db_registration.id,
+                            "registration",
+                            "update",
+                            before,
+                            after,
+                            status="forbidden",
+                        )
+
                         raise ForbiddenError("You cannot change your own role.")
 
                 writable_roles = await self.utils.writable_roles
@@ -434,6 +452,13 @@ class RegistrationRepository(
                     db_registration.role_id = data.role
 
             await session.commit()
+            await session.refresh(db_registration)
+
+            if not system:
+                after = RegistrationModel.model_validate(db_registration)
+                await self.audit_log(
+                    db_registration.id, "registration", "update", before, after
+                )
 
         await RegDataChangeHook().evaluate(data.id)
         return True

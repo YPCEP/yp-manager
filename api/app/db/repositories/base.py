@@ -135,6 +135,7 @@ class GenericRepository[DM, QM, DB](BaseRepository):
         action: typing.Literal["create", "read", "update", "delete"],
         before: DM | None = None,
         after: DM | None = None,
+        status: str = "ok",
     ):
         if action == "read" and not settings.audit_reads:
             audit_has_logged_var.set(True)
@@ -168,6 +169,7 @@ class GenericRepository[DM, QM, DB](BaseRepository):
                 action=action,
                 before=before,
                 after=after,
+                status=status,
             )
             await service.log(event)
 
