@@ -49,16 +49,6 @@ class AuthenticationService(DataUtils, EmailCore):
         self.token = token
 
     @staticmethod
-    def _create_jwt(user_id: str) -> str:
-        """
-        Create a JWT with the user data.
-        """
-        exp = datetime.now(UTC) + timedelta(days=SESSION_LIFETIME)
-        data = {"user_id": user_id, "exp": exp}
-        token = jwt.encode(data, key=SESSION_KEY, algorithm="HS256")
-        return token
-
-    @staticmethod
     async def get_user_id(token: str) -> str:
         """
         Get a user ID from a JWT.
@@ -75,10 +65,20 @@ class AuthenticationService(DataUtils, EmailCore):
         :param secure: Whether to set the Secure cookie flag. Only dev logins disable it.
         :param url: The URL to redirect to (defaults to `/dashboard`).
         """
-        token = self._create_jwt(user_id)
+
+        # Create JWT.
+        expires = datetime.now(UTC) + timedelta(days=SESSION_LIFETIME)
+        data = {"user_id": user_id, "exp": expires}
+        token = jwt.encode(data, key=SESSION_KEY, algorithm="HS256")
+
         response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
         response.set_cookie(
-            key="token", value=token, httponly=True, samesite="strict", secure=secure
+            key="token",
+            value=token,
+            httponly=True,
+            samesite="strict",
+            secure=secure,
+            expires=expires,
         )
 
         return response
