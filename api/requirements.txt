@@ -9,7 +9,7 @@ sqlalchemy[asyncio]==2.1.10
 psycopg2-binary==2.9.13
 pydantic==2.14.4
 requests==2.34.2
-boto3==1.45.6
+boto3==1.45.7
 python-multipart==0.0.37
 strawberry-graphql==0.348.0
 asyncpg==0.32.0
@@ -17,7 +17,7 @@ graphql-core==3.3.2
 posthog==8.20.1
 Jinja2==3.1.6
 aiosmtplib==5.1.3
-pydantic-ai-slim[openai,google]==2.83.0
+pydantic-ai-slim[openai,google]==2.84.0
 pgvector==0.5.1
 PyJWT==2.15.1
 slowapi==0.1.10
@@ -29,4 +29,4 @@ httpx==0.29.0
 
 # Worker
 APScheduler==3.11.4
-botocore==1.45.6
+botocore==1.45.7
