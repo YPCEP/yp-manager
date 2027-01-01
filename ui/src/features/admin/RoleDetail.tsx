@@ -16,7 +16,7 @@ import { RoleData } from "@/lib/graphql/schema";
 import { useGqlQuery } from "@/lib/graphql/useGqlQuery";
 import { AlertTriangle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { toast } from "react-toastify";
 
 /** Editor for a list of free-form string values, such as features and flags. */
@@ -91,6 +91,8 @@ const RoleIdSelector = ({
   roles: RoleData[];
   disabled?: boolean;
 }) => {
+  const selectorId = useId();
+
   const toggleRole = (roleId: string) => {
     if (disabled) {
       return;
@@ -116,14 +118,14 @@ const RoleIdSelector = ({
         >
           <input
             type="checkbox"
-            id={`role-${role.id}`}
+            id={`${selectorId}-role-${role.id}`}
             checked={selectedIds.includes(role.id)}
             disabled={disabled}
             onChange={() => toggleRole(role.id)}
             className="h-4 w-4 accent-accent"
           />
           <Label
-            htmlFor={`role-${role.id}`}
+            htmlFor={`${selectorId}-role-${role.id}`}
             className="cursor-pointer"
           >
             {role.name}
