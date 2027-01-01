@@ -3,13 +3,13 @@ import { Modal } from "@/components/ui-custom/modal/Modal";
 import { SidePanel } from "@/components/ui-custom/panel/Panel";
 import { Skeleton } from "@/components/ui-custom/skeleton/Skeleton";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ProfilePhoto } from "@/features/management/registration-detail/ProfilePhoto";
 import { RegistrationActions } from "@/features/management/registration-detail/RegistrationActions";
 import { RegistrationDetailData } from "@/features/management/registration-detail/RegistrationDetailData";
 import { useSyncedRegistration } from "@/features/management/registration-detail/useSyncedRegistration";
+import { Vitals } from "@/features/management/registration-detail/Vitals";
 import { TopbarContext } from "@/features/navbar/Topbar";
 import { RegistrationDetailDocument, RegistrationDetailWriteDataDocument } from "@/graphql";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -43,7 +43,9 @@ const RegistrationDetail = ({ id }: { id: string }) => {
   }
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      return;
+    }
     const pinned = storageGet<PinnedRegistration[]>("pinned_registrations") ?? [];
     setIsPinned(pinned.some((p: PinnedRegistration) => p.id === id));
   }, [id]);
@@ -56,7 +58,9 @@ const RegistrationDetail = ({ id }: { id: string }) => {
   }, [isScreenSmall, isMobileExpanded]);
 
   const togglePin = () => {
-    if (!registrationData) return;
+    if (!registrationData) {
+      return;
+    }
     const pinned = storageGet<PinnedRegistration[]>("pinned_registrations") ?? [];
     let newPinned;
     if (isPinned) {
@@ -217,26 +221,16 @@ const RegistrationDetail = ({ id }: { id: string }) => {
             <VStack scrollY>
               {isScreenSmall && (
                 /* Mobile header with Quick Actions button. */
-                <VStack>
-                  <Card>
-                    <CardHeader>
-                      <HStack
-                        justify="space-around"
-                        align="center"
-                        wrap
-                      >
-                        <h2 className="text-2xl!">{getFullName(registrationData)}</h2>
-                        <Button onClick={() => setIsMobileExpanded(true)}>
-                          <HStack align="center">
-                            <span className="text-wrap">Quick Actions</span>
-                            <div>
-                              <Menu size={18} />
-                            </div>
-                          </HStack>
-                        </Button>
-                      </HStack>
-                    </CardHeader>
-                  </Card>
+                <VStack grow>
+                  <Button onClick={() => setIsMobileExpanded(true)}>
+                    <HStack align="center">
+                      <span>Quick Actions</span>
+                      <div>
+                        <Menu size={18} />
+                      </div>
+                    </HStack>
+                  </Button>
+                  <Vitals registration={registrationData} />
                 </VStack>
               )}
 
@@ -244,11 +238,7 @@ const RegistrationDetail = ({ id }: { id: string }) => {
                 // Desktop header with pfp and hints. Do not load at all on mobile, but it might still be mounted on mid-sized screens.
                 !isScreenSmall && (
                   <HStack>
-                    <ProfilePhoto
-                      registration={registrationData}
-                      onEdit={handleEdit}
-                    />
-
+                    <Vitals registration={registrationData} />
                     <Separator orientation="vertical" />
                     <HStack
                       grow

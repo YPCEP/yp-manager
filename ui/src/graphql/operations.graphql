@@ -646,6 +646,7 @@ fragment RegistrationDetailFields on RegistrationData {
     id
     status
     data
+    date
     isCommentSubscribed
     emails {
         id
