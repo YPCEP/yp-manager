@@ -133,14 +133,6 @@ class RegistrationMutation:
             )
         )
 
-    @strawberry.mutation()
-    async def activate(
-        self, info: strawberry.Info, registration: RegistrationInput
-    ) -> bool:
-        """Approve the registration and create a user for it."""
-        repo = RegistrationRepository(info.context.token)
-        return await repo.activate(id=registration.id)
-
 
 @strawberry.type
 class GroupMutation:

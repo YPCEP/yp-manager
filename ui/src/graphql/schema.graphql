@@ -223,7 +223,6 @@ input RegistrationInput {
 
 type RegistrationMutation {
   write(registration: RegistrationInput!): Boolean!
-  activate(registration: RegistrationInput!): Boolean!
 }
 
 type RegistrationName {

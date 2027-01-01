@@ -560,7 +560,7 @@ mutation ReviewDetailReject($id: String!) {
 
 mutation ReviewDetailApprove($id: String!) {
     registration {
-        activate(registration: { id: $id })
+        write(registration: { id: $id, status: "underway" })
     }
 }
 
