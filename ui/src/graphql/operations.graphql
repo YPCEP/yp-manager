@@ -484,6 +484,7 @@ mutation DeleteRegistrationComment($id: String!) {
 mutation CreateRegistrationComment($content: String!, $registrationId: String!) {
     comment {
         create(comment: { content: $content, registrationId: $registrationId })
+        subscribe(registrationId: $registrationId)
     }
 }
 
@@ -573,6 +574,9 @@ mutation ReviewDetailWriteGroup($id: String!, $group: String!) {
 mutation ReviewDetailAddSupervisor($parentId: String!, $childId: String!) {
     assignment {
         create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+    comment {
+        subscribe(registrationId: $childId)
     }
 }
 
@@ -732,6 +736,9 @@ mutation DeleteInvitation($id: String!) {
 mutation AddSupervisorAssignment($parentId: String!, $childId: String!) {
     assignment {
         create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+    comment {
+        subscribe(registrationId: $childId)
     }
 }
 
