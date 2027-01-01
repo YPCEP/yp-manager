@@ -298,13 +298,19 @@ const ColumnFilter = <TData,>({ table, column }: { table: Table<TData>; column: 
   const [filterPanelOpen, setFilterPanelOpen] = useState<boolean>(false);
   const [mousePosition, setMousePosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // This creates arrays of unique column values for each row in the table.
+  // Columns can supply explicit filter options, otherwise they are derived from the
+  // string cell values present in the table.
+  const filterOptions = (column.columnDef.meta as { filterOptions?: string[] } | undefined)?.filterOptions;
   const uniqueValues = useMemo(() => {
+    if (filterOptions) {
+      return filterOptions;
+    }
+
     const values = table.getCoreRowModel().flatRows.map((row) => row.getValue(column.id));
     const filteredValues = values.filter((a) => a && typeof a == "string" && a.length > 0);
     const arr = Array.from(new Set(filteredValues)) as string[];
     return arr.toSorted((a, b) => a.localeCompare(b));
-  }, [table, column]);
+  }, [table, column, filterOptions]);
 
   const filterValues = (column.getFilterValue() as string[]) || uniqueValues;
 
@@ -895,7 +901,8 @@ const TableList = <TData, TValue>({
     return columns
       ?.map((col) => ({
         ...col,
-        filterFn: multiFilter as FilterFn<TData>,
+        // Columns can bring their own filter function, which the shared one otherwise replaces.
+        filterFn: (col.filterFn ?? multiFilter) as FilterFn<TData>,
         sortingFn: (col.sortingFn ?? smartSort) as SortingFn<TData>
       }))
       .filter((c) => !c.header?.toString().startsWith("__"));

@@ -209,6 +209,8 @@ type RegistrationData {
   person: PersonData
   comments: [CommentData!]!
   emails: [EmailData!]!
+  commentCount: Int!
+  emailCount: Int!
   isCommentSubscribed: Boolean!
   tasks: [ActivityTypeData!]!
 }

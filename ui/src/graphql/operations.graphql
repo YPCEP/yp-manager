@@ -3,6 +3,8 @@ fragment RegistrationSummaryFields on RegistrationData {
     status
     data
     date
+    commentCount
+    emailCount
     groups {
         name
     }
