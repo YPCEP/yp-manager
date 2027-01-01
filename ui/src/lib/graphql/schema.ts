@@ -39,6 +39,9 @@ export interface RegistrationData {
     data: Record<string, RegistrationDataValue>;
     comments: CommentData[];
     emails: EmailData[];
+    // Communication counts are only selected by list queries, not detail queries.
+    commentCount?: number;
+    emailCount?: number;
     isCommentSubscribed?: boolean;
     // Dates arrive from GraphQL as ISO strings, so they are parsed where they are displayed.
     date: string;

@@ -286,6 +286,26 @@ class RegistrationData:
         return [EmailData.from_model(email) for email in emails]
 
     @strawberry.field()
+    async def comment_count(
+        self, info: strawberry.Info, parent: strawberry.Parent["RegistrationData"]
+    ) -> int:
+        """
+        Get the number of comments on this registration that the subject may read.
+        """
+
+        return await info.context.registration_comment_count_loader.load(parent.id)
+
+    @strawberry.field()
+    async def email_count(
+        self, info: strawberry.Info, parent: strawberry.Parent["RegistrationData"]
+    ) -> int:
+        """
+        Get the number of emails involving this registration that the subject may read.
+        """
+
+        return await info.context.registration_email_count_loader.load(parent.id)
+
+    @strawberry.field()
     async def is_comment_subscribed(
         self, info: strawberry.Info, parent: strawberry.Parent["RegistrationData"]
     ) -> bool:

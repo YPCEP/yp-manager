@@ -13,7 +13,7 @@ import { useSearchParamsSetter } from "@/lib/hooks";
 import { getFullName } from "@/lib/registrations";
 import { storageGet, storageRemove, storageSet, tableStateKey } from "@/lib/storage";
 import { ColumnDef, TableState } from "@tanstack/table-core";
-import { Link2, Link2Off, Search, Users } from "lucide-react";
+import { Link2, Link2Off, Mail, MessageSquare, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -104,6 +104,42 @@ const AssignmentsCell = ({
 );
 
 /**
+Renders the communication counts for one registration row, using an icon and
+count for each of comments and emails.
+ */
+const CommunicationCell = ({ commentCount, emailCount }: { commentCount: number; emailCount: number }) => {
+  return (
+    <HStack
+      gap={12}
+      align="center"
+    >
+      {emailCount > 0 && (
+        <HStack
+          gap={4}
+          align="center"
+          title="Emails"
+          className="text-green-600"
+        >
+          <Mail size={20} />
+          <span className="text-sm">{emailCount}</span>
+        </HStack>
+      )}
+      {commentCount > 0 && (
+        <HStack
+          gap={4}
+          align="center"
+          title="Comments"
+          className="text-yellow"
+        >
+          <MessageSquare size={20} />
+          <span className="text-sm">{commentCount}</span>
+        </HStack>
+      )}
+    </HStack>
+  );
+};
+
+/**
  * Build the table data for a registration list. This includes group, assignment, action, etc. data.
  * The row values stay primitive, and the assignment and action cells render through the
  * column definitions, so exports and sorting never depend on rendered markup.
@@ -166,6 +202,34 @@ const buildData = (
         const statusVariant = status == "active" ? "success" : status == "underway" ? "warning" : "outline";
         return <Badge variant={statusVariant}>{statusCapitalized}</Badge>;
       }
+    },
+    {
+      accessorKey: "Activity",
+      header: "Activity",
+      // Sort and export on the combined count, while the cell renders the split counts.
+      accessorFn: (row) => (row.registration.commentCount || 0) + (row.registration.emailCount || 0),
+      meta: { plainCell: false, filterOptions: ["Has emails", "Has comments", "No activity"] },
+      // Presence filter: a row matches when it has any of the selected communication types,
+      // or no communication at all when "No activity" is selected.
+      filterFn: (row, _columnId, filterValues: string[]) => {
+        if (!filterValues || filterValues.length === 0) {
+          return true;
+        }
+
+        const commentCount = row.original.registration.commentCount || 0;
+        const emailCount = row.original.registration.emailCount || 0;
+        return (
+          (filterValues.includes("Has emails") && emailCount > 0) ||
+          (filterValues.includes("Has comments") && commentCount > 0) ||
+          (filterValues.includes("No activity") && commentCount === 0 && emailCount === 0)
+        );
+      },
+      cell: ({ row }) => (
+        <CommunicationCell
+          commentCount={row.original.registration.commentCount || 0}
+          emailCount={row.original.registration.emailCount || 0}
+        />
+      )
     },
     {
       accessorKey: "Action",
@@ -382,7 +446,7 @@ const UserTableList = ({
             columns={tableData?.columns}
             data={tableData?.data}
             id={syncAcrossRoles ? SHARED_TABLE_ID : (activeRoles || []).join("-")}
-            defaultCols={["Role", "Group", "Name", "Email", "Assignments", "Date", "Status", "Action"]}
+            defaultCols={["Role", "Group", "Name", "Email", "Assignments", "Date", "Activity", "Status", "Action"]}
             globalTerm={searchTerm}
             onReset={() => setSearchTerm("")}
           />
@@ -508,7 +572,7 @@ const UserGlobalSearchList = ({ onSelect }: { onSelect?: (registrationData: Regi
           id="global"
           columns={data?.columns}
           data={data?.data}
-          defaultCols={["Role", "Group", "Name", "Email", "Date", "Action"]}
+          defaultCols={["Role", "Group", "Name", "Email", "Date", "Activity", "Action"]}
           onReset={() => setSearchTerm("")}
         />
       </VStack>

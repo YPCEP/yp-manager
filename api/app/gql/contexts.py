@@ -41,6 +41,12 @@ class DataLoaderContext(BaseContext, DataLoaders):
         self.registration_comments_loader = DataLoader(
             load_fn=self.load_registration_comments
         )
+        self.registration_comment_count_loader = DataLoader(
+            load_fn=self.load_registration_comment_counts
+        )
+        self.registration_email_count_loader = DataLoader(
+            load_fn=self.load_registration_email_counts
+        )
 
 
 class GraphQLContextMixin(DataLoaderContext):

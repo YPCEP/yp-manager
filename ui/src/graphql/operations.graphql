@@ -3,6 +3,8 @@ fragment RegistrationSummaryFields on RegistrationData {
     status
     data
     date
+    commentCount
+    emailCount
     groups {
         name
     }
@@ -484,6 +486,7 @@ mutation DeleteRegistrationComment($id: String!) {
 mutation CreateRegistrationComment($content: String!, $registrationId: String!) {
     comment {
         create(comment: { content: $content, registrationId: $registrationId })
+        subscribe(registrationId: $registrationId)
     }
 }
 
@@ -560,7 +563,7 @@ mutation ReviewDetailReject($id: String!) {
 
 mutation ReviewDetailApprove($id: String!) {
     registration {
-        activate(registration: { id: $id })
+        write(registration: { id: $id, status: "underway" })
     }
 }
 
@@ -573,6 +576,9 @@ mutation ReviewDetailWriteGroup($id: String!, $group: String!) {
 mutation ReviewDetailAddSupervisor($parentId: String!, $childId: String!) {
     assignment {
         create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+    comment {
+        subscribe(registrationId: $childId)
     }
 }
 
@@ -640,6 +646,7 @@ fragment RegistrationDetailFields on RegistrationData {
     id
     status
     data
+    date
     isCommentSubscribed
     emails {
         id
@@ -732,6 +739,9 @@ mutation DeleteInvitation($id: String!) {
 mutation AddSupervisorAssignment($parentId: String!, $childId: String!) {
     assignment {
         create(assignment: { parentId: $parentId, childId: $childId, type: "supervisor" })
+    }
+    comment {
+        subscribe(registrationId: $childId)
     }
 }
 

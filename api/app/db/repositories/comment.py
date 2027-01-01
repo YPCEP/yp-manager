@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import List
 
 from app.db.models import (
     Comment,
@@ -16,7 +17,7 @@ from app.db.repositories.base import (
 from app.exceptions import NotFoundError
 from app.hooks.comment_created import CommentCreatedHook
 from app.hooks.invalidate_ai_summary import InvalidateSummaryHook
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 
 class CommentModel(DataModel):
@@ -55,6 +56,28 @@ class CommentRepository(GenericRepository[CommentModel, CommentQueryModel, Comme
             models = [CommentModel.model_validate(r) for r in results]
             await self.audit_log([model.id for model in models], "comment", "read")
             return models
+
+    @no_audit
+    async def count_by_registrations(
+        self, registration_ids: List[str]
+    ) -> dict[str, int]:
+        """
+        Count the comments on each registration, filtered by what we're allowed to read.
+        Returns a mapping of registration ID to comment count.
+        """
+        if not registration_ids:
+            return {}
+
+        stmt = (
+            select(Comment.registration_id, func.count(Comment.id))
+            .where(Comment.registration_id.in_(registration_ids))
+            .where(Comment.registration_id.in_(await self.utils.readable_registrations))
+            .group_by(Comment.registration_id)
+        )
+
+        async with self.session() as session:
+            rows = await session.execute(stmt)
+            return {registration_id: count for registration_id, count in rows}
 
     async def create(self, content: str, registration_id: str) -> str | None:
         writable_registrations = await self.utils.writable_registrations

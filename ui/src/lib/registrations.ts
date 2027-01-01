@@ -26,6 +26,24 @@ const getProfilePhoto = (registration: RegistrationData | undefined): string | u
     registration?.data[PROFILE_PHOTO_KEY];
 
 /**
+`mailto` url with the registration's email, copying the email ingest address.
+ */
+const getEmailLink = (registration: RegistrationData | undefined): string | undefined => {
+    if (!registration) {
+        return undefined;
+    }
+    const email = registration?.data["Email"];
+    if (!email) {
+        return undefined;
+    }
+    const domain = process.env.NEXT_PUBLIC_EMAIL_DOMAIN;
+    if (!domain) {
+        return `mailto:${email}`;
+    }
+    return `mailto:${email},communications@${domain}`;
+};
+
+/**
 Whether the registration has been contacted, based on its onboarding stage.
 Registrations with no stage set default to not contacted.
  */
@@ -34,4 +52,4 @@ const isContacted = (registration: RegistrationData | undefined): boolean => {
     return stage !== undefined && stage !== "uncontacted";
 };
 
-export { getFirstName, getFullName, getLastName, getProfilePhoto, isContacted };
+export { getEmailLink, getFirstName, getFullName, getLastName, getProfilePhoto, isContacted };
