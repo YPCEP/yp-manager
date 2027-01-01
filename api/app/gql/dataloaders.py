@@ -8,6 +8,7 @@ from app.db.repositories.activity import (
 )
 from app.db.repositories.assignment import AssignmentRepository
 from app.db.repositories.comment import CommentQueryModel, CommentRepository
+from app.db.repositories.email import EmailRepository
 from app.db.repositories.group import GroupRepository
 from app.db.repositories.registration import (
     RegistrationRepository,
@@ -252,3 +253,21 @@ class DataLoaders(DataUtils):
                 output[comment.registration_id].append(data)
 
         return [output.get(key, []) for key in keys]
+
+    async def load_registration_comment_counts(self, keys: list[str]) -> list[int]:
+        """
+        Dataloader for comment counts for multiple registrations at once.
+        Keys should be a list of registration IDs.
+        """
+
+        counts = await CommentRepository(token=self.token).count_by_registrations(keys)
+        return [counts.get(key, 0) for key in keys]
+
+    async def load_registration_email_counts(self, keys: list[str]) -> list[int]:
+        """
+        Dataloader for email counts for multiple registrations at once.
+        Keys should be a list of registration IDs.
+        """
+
+        counts = await EmailRepository(token=self.token).count_by_registrations(keys)
+        return [counts.get(key, 0) for key in keys]
