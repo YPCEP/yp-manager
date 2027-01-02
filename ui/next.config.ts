@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
                   {
                       source: "/api/:slug*",
                       destination: "http://localhost:8000/:slug*"
+                  },
+                  {
+                      // MCP OAuth discovery documents are served by the API at the origin root.
+                      source: "/.well-known/:slug*",
+                      destination: "http://localhost:8000/.well-known/:slug*"
                   }
               ]
             : [];

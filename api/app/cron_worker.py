@@ -90,6 +90,14 @@ async def main():
         **job_defaults,
     )
 
+    scheduler.add_job(
+        cron.oauth_cleanup,
+        trigger=IntervalTrigger(hours=1),
+        id="oauth_cleanup",
+        name="MCP OAuth Cleanup Job",
+        **job_defaults,
+    )
+
     scheduler.start()
 
     logger.debug("Cron running.")

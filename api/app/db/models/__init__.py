@@ -15,6 +15,11 @@ from app.db.models.group import (
 from app.db.models.invitation import Invitation
 from app.db.models.kbcontent import KBContent
 from app.db.models.match import MatchCache, MatchFeedback
+from app.db.models.oauth import (
+    OAuthAuthorizationCode,
+    OAuthClient,
+    OAuthRefreshToken,
+)
 from app.db.models.preferences import Preferences, PreferencesHistory
 from app.db.models.prompt import Prompt
 from app.db.models.registration import Registration, RegistrationHistory
