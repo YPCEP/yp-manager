@@ -24,18 +24,14 @@ Use a branch named `type/short-description`, matching the commit type (for examp
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
 
-`type(scope): Short description.`
+`type(scope): short description`
 
-- `type` is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `ops`, or
-  `revert`.
-- `scope` is optional and names the affected module or feature.
-- Keep each commit self-contained and avoid unrelated changes in the same commit.
-
+Keep each commit self-contained and avoid unrelated changes in the same commit.
 Never commit directly to `main`.
 
 ## Pull requests
 
-- Target `main`, which will deploy to the hosted staging environment on merge. Pushes to production are triggered by release tags.
+- Target `staging`, which will deploy to the hosted staging environment on merge. Pushes to `main` triggers prod deployments.
 - Fill out the pull request template.
 - Keep the change focused; split unrelated work into separate pull requests.
 - Ensure `make format` and `make lint` pass locally, and that tests and codegen checks pass in CI.
@@ -47,6 +43,16 @@ Never commit directly to `main`.
 AI-assisted code is welcome, but you are responsible for it.
 Follow `CODE_STYLE.md`, keep generated code clean, and test it.
 `AGENTS.md` documents the expectations for AI tools working in this repository.
+
+New contributors must disclose if AI is used, and preferably which providers and frameworks they use.
+Your first PR and/or issue description must be written without any use of AI.
+The only exception is for translation/refinement by non-native English speakers, which must be declared.
+
+All contributors must be able to describe and explain their work without AI if needed.
+
+If your contribution lacks indication of human involvement, maintainers reserve the right to close without explanation.
+Please re-open if you believe this is a mistake.
+
 
 ## Reporting bugs and requesting features
 
